@@ -30,13 +30,13 @@ jobs:
       ISSUE: ${{ github.event.issue.number }}
       TITLE: ${{ github.event.issue.title }}
     steps:
-      # Token of the agents' GitHub App: its pushes trigger CI,
+      # Token of the tester's GitHub App: its pushes trigger CI,
       # unlike GITHUB_TOKEN.
       - id: app
         uses: actions/create-github-app-token@v3
         with:
-          app-id: ${{ vars.AGENTS_APP_ID }}
-          private-key: ${{ secrets.AGENTS_APP_PRIVATE_KEY }}
+          app-id: ${{ vars.TESTER_APP_ID }}
+          private-key: ${{ secrets.TESTER_APP_PRIVATE_KEY }}
 
       - uses: actions/checkout@v7
         with:

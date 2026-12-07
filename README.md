@@ -52,23 +52,35 @@ gh repo create wandermap --private --source . --push
 
 In `.github/CODEOWNERS`, replace `YOUR_GITHUB_LOGIN` with your GitHub login.
 
-### 2. Agents' GitHub App
+### 2. Agents' GitHub Apps
 
-Commits pushed with the default `GITHUB_TOKEN` do not trigger CI, so the
-agents use a GitHub App of your own:
+Commits pushed with the default `GITHUB_TOKEN` do not trigger CI, and each
+agent should be visible under its own name, so every agent has its own GitHub
+App:
 
-1. *Settings → Developer settings → GitHub Apps → New GitHub App*
-   (webhook disabled). Repository permissions: **Contents**, **Issues**,
-   **Pull requests** read/write.
-2. Generate a private key and install the app on the repository.
-3. In the repository, *Settings → Secrets and variables → Actions*:
+| Agent | Variable | Secret | Repository permissions (read/write unless noted) |
+|---|---|---|---|
+| planner | `PLANNER_APP_ID` | none (local only) | Issues |
+| tester | `TESTER_APP_ID` | `TESTER_APP_PRIVATE_KEY` | Contents, Issues, Pull requests |
+| developer | `DEVELOPER_APP_ID` | `DEVELOPER_APP_PRIVATE_KEY` | Contents, Pull requests, Issues (read) |
+| reviewer | `REVIEWER_APP_ID` | `REVIEWER_APP_PRIVATE_KEY` | Pull requests, Contents (read); CI only |
+
+1. For each agent: *Settings → Developer settings → GitHub Apps → New GitHub
+   App* (e.g. `wandermap-tester`, webhook disabled, permissions above),
+   generate a private key, install the app on the repository.
+2. In the repository, *Settings → Secrets and variables → Actions*: the
+   variables and secrets above, plus:
 
 | Type | Name | Value |
 |---|---|---|
 | Variable | `MAINTAINER` | your GitHub login |
-| Variable | `AGENTS_APP_ID` | the App ID |
-| Secret | `AGENTS_APP_PRIVATE_KEY` | the contents of the `.pem` file |
 | Secret | `CLAUDE_CODE_OAUTH_TOKEN` | output of `claude setup-token` (uses your Claude Pro/Max plan, no API billing) |
+
+3. To run the planner, tester or developer on your machine, keep its key at
+   `~/.config/wandermap/<agent>.pem` (`chmod 600`, never in the repo) and
+   launch it with `./scripts/agent.sh <planner|tester|developer>`: its issues, comments, commits
+   and pushes then come from its app, not from your account. The planner
+   always runs this way; the reviewer only runs in GitHub Actions.
 
 > **Bedrock**: to route model calls through your AWS account, replace
 > `claude_code_oauth_token` with `use_bedrock: "true"` and add an
@@ -83,8 +95,8 @@ agents use a GitHub App of your own:
   **Require review from Code Owners**, dismiss stale approvals.
 - Require status checks to pass: **`Merge gate`** (the only one needed).
 - Block force pushes.
-- Optional: a *tag ruleset* on `tests-approved/*` so only the agents' app
-  can create or move these tags.
+- Optional: a *tag ruleset* on `tests-approved/*` so only the developer's
+  app can create or move these tags.
 
 ### 4. Local
 
@@ -97,7 +109,7 @@ pnpm typecheck && pnpm lint && pnpm depcruise && pnpm test && pnpm test:mutation
 
 1. **Plan** (locally, with you in the loop):
    ```bash
-   claude --agent planner
+   ./scripts/agent.sh planner
    > Break down the epic "create and display a spot on my map profile"
    ```
    The planner interviews you one question at a time before proposing stories.
