@@ -68,10 +68,10 @@ agents use a GitHub App of your own:
 | Variable | `MAINTAINER` | your GitHub login |
 | Variable | `AGENTS_APP_ID` | the App ID |
 | Secret | `AGENTS_APP_PRIVATE_KEY` | the contents of the `.pem` file |
-| Secret | `ANTHROPIC_API_KEY` | your Claude API key |
+| Secret | `CLAUDE_CODE_OAUTH_TOKEN` | output of `claude setup-token` (uses your Claude Pro/Max plan, no API billing) |
 
 > **Bedrock**: to route model calls through your AWS account, replace
-> `anthropic_api_key` with `use_bedrock: "true"` and add an
+> `claude_code_oauth_token` with `use_bedrock: "true"` and add an
 > `aws-actions/configure-aws-credentials` step with an IAM role assumed via
 > OIDC (see the "Claude Code GitHub Actions with cloud providers" docs).
 

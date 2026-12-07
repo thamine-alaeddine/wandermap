@@ -65,7 +65,7 @@ jobs:
         env:
           GH_TOKEN: ${{ steps.app.outputs.token }}
         with:
-          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           github_token: ${{ steps.app.outputs.token }}
           prompt: |
             Implement PR #${{ github.event.pull_request.number }}: make the approved tests
@@ -121,7 +121,7 @@ jobs:
         env:
           GH_TOKEN: ${{ steps.app.outputs.token }}
         with:
-          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           github_token: ${{ steps.app.outputs.token }}
           prompt: |
             Review PR ${{ github.repository }}#${{ github.event.pull_request.number }}
