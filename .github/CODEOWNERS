@@ -1,16 +1,15 @@
-# Replace YOUR_GITHUB_LOGIN with your GitHub login.
 # With "Require review from Code Owners" enabled, these paths need your approval.
 
-*                         @YOUR_GITHUB_LOGIN
+*                         @thamine-alaeddine
 
 # Critical areas: review with particular care
-/.github/                 @YOUR_GITHUB_LOGIN
-/.claude/                 @YOUR_GITHUB_LOGIN
-/scripts/                 @YOUR_GITHUB_LOGIN
-/CLAUDE.md                @YOUR_GITHUB_LOGIN
-/infra/                   @YOUR_GITHUB_LOGIN
-**/migrations/            @YOUR_GITHUB_LOGIN
-**/package.json           @YOUR_GITHUB_LOGIN
-pnpm-lock.yaml            @YOUR_GITHUB_LOGIN
-.dependency-cruiser.cjs   @YOUR_GITHUB_LOGIN
-**/stryker.config.mjs     @YOUR_GITHUB_LOGIN
+/.github/                 @thamine-alaeddine
+/.claude/                 @thamine-alaeddine
+/scripts/                 @thamine-alaeddine
+/CLAUDE.md                @thamine-alaeddine
+/infra/                   @thamine-alaeddine
+**/migrations/            @thamine-alaeddine
+**/package.json           @thamine-alaeddine
+pnpm-lock.yaml            @thamine-alaeddine
+.dependency-cruiser.cjs   @thamine-alaeddine
+**/stryker.config.mjs     @thamine-alaeddine
