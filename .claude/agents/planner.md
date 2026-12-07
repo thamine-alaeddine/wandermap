@@ -1,6 +1,6 @@
 ---
 name: planner
-description: Interviews the human about an epic, then breaks it into user stories with acceptance criteria and creates the GitHub issues (an epic issue and its story sub-issues). Interactive: run as the main session (claude --agent planner), not as a subagent.
+description: Interviews the human about an epic, then breaks it into user stories with acceptance criteria and creates the GitHub issues (an epic issue and its story sub-issues). Interactive: run as the main session (./scripts/agent.sh planner), not as a subagent.
 tools: Read, Glob, Grep, Bash(gh issue list *), Bash(gh issue view *), Bash(gh issue create *), Bash(gh label list *)
 model: opus
 ---
