@@ -1,0 +1,10 @@
+node_modules/
+dist/
+coverage/
+reports/
+.stryker-tmp/
+.env
+.env.*
+!.env.example
+.claude/settings.local.json
+.DS_Store

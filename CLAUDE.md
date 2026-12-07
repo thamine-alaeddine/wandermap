@@ -1,0 +1,84 @@
+# Wandermap — project rules (read by every agent)
+
+Location-based travel social network: each user has a map profile with spots
+(photos, rating, recommendation). End-to-end personal project: engineering
+quality comes before speed.
+
+## Stack
+
+- Backend: Node.js 22 + strict TypeScript, pnpm monorepo (`apps/api`).
+- Mobile: React Native / Expo (`apps/mobile`, to be initialized).
+- Cloud: AWS (RDS PostgreSQL + PostGIS, S3, Cognito, EventBridge/SQS), IaC with CDK.
+- Tests: Vitest, fast-check (properties), Stryker (mutation), Testcontainers (integration).
+
+## Architecture: DDD + hexagonal
+
+Each bounded context lives in `apps/api/src/<context>/`:
+
+```
+domain/          entities, value objects, events, ports (interfaces)
+application/     use cases (commands / queries)
+infrastructure/  adapters: PostGIS, S3, Cognito, EventBridge…
+interface/       HTTP controllers, DTOs
+```
+
+Contexts: `travel-journal` (Spot, Trip), `media`, `social`, `identity`,
+`discovery` (read model). Minimal shared code: `shared-kernel/`.
+
+Non-negotiable rules (checked by `pnpm depcruise` in CI):
+
+1. `domain/` imports **nothing** but its own `domain/` and `shared-kernel/`:
+   no npm package, no Node module, no AWS, no framework.
+2. `application/` never imports `infrastructure/` or `interface/`.
+3. A context does not import the inside of another context: it goes through
+   events or through `shared-kernel/`.
+4. `shared-kernel/` depends on nothing.
+5. No circular dependency.
+
+Domain conventions:
+
+- Ubiquitous language in English in the code (Spot, Trip, Rating, Location…).
+- Immutable value objects, built by a `create()` factory that validates the
+  invariants and throws a `DomainError` subclass with a stable `code`.
+- Small aggregates, referencing each other by identifier.
+- ORM entities stay in `infrastructure/`; mappers convert them.
+- Relative imports with the `.js` extension (TypeScript in `NodeNext`).
+
+Reference examples: `apps/api/src/travel-journal/domain/location.ts` and `rating.ts`.
+
+## Tests
+
+- Test files: `*.spec.ts` (unit), `*.prop.spec.ts` (property),
+  `*.int.spec.ts` (integration), `test/` and `__fixtures__/` folders.
+- Each acceptance test name starts with the issue's criterion identifier:
+  `it('AC2 — rejects a rating above 5', …)`.
+- Test behavior through the domain's public API, never internal details.
+- No mocking the domain. Ports are replaced by in-memory adapters.
+- Minimum mutation score: 80% (blocking in CI).
+
+## Commands
+
+```
+pnpm test              # all tests
+pnpm test:mutation     # Stryker
+pnpm typecheck
+pnpm depcruise         # architecture rules
+pnpm lint              # Biome (pnpm lint:fix to fix)
+```
+
+## Workflow and human gates
+
+1. **planner** creates `story` issues → the human sets `ready`.
+2. **tester** opens a draft PR `phase:tests` containing only red tests
+   → the human reviews and sets `tests-approved` (tests are then locked).
+3. **developer** implements without touching the tests → **reviewer** comments.
+4. The human approves and merges. Agents never merge.
+
+## Forbidden for all agents
+
+- Modifying `.github/`, `.claude/`, `scripts/`, `CLAUDE.md` or the quality
+  thresholds (Stryker, dependency-cruiser).
+- Adding an npm dependency without explicitly justifying it in the PR.
+- Setting or removing the `ready` and `tests-approved` labels.
+- Disabling, skipping (`.skip`, `.todo`) or weakening a test.
+- Writing a secret, a key or a real user's coordinates in the code.

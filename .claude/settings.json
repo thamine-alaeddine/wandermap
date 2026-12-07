@@ -1,0 +1,19 @@
+{
+  "permissions": {
+    "deny": [
+      "Edit(/.github/**)",
+      "Edit(/.claude/**)",
+      "Edit(/scripts/**)",
+      "Edit(/CLAUDE.md)",
+      "Edit(/.dependency-cruiser.cjs)",
+      "Edit(/apps/*/stryker.config.mjs)",
+      "Edit(/.env)",
+      "Edit(/.env.*)",
+      "Read(/.env)",
+      "Read(/.env.*)",
+      "Bash(git push --force *)",
+      "Bash(gh pr merge *)",
+      "Bash(gh pr review *)"
+    ]
+  }
+}

@@ -1,0 +1,122 @@
+name: "Agent · tester"
+
+# Human gate 1: only the maintainer (MAINTAINER variable) triggers this
+# workflow, by setting the "ready" label on a "story" issue.
+# Result: a draft PR on branch story/<n>-<title> containing only red tests,
+# for the human to review (gate 2).
+
+on:
+  issues:
+    types: [labeled]
+
+concurrency:
+  group: agent-issue-${{ github.event.issue.number }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  write-tests:
+    if: >-
+      github.event.label.name == 'ready' &&
+      github.event.sender.login == vars.MAINTAINER
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      ISSUE: ${{ github.event.issue.number }}
+      TITLE: ${{ github.event.issue.title }}
+    steps:
+      # Token of the agents' GitHub App: its pushes trigger CI,
+      # unlike GITHUB_TOKEN.
+      - id: app
+        uses: actions/create-github-app-token@v3
+        with:
+          app-id: ${{ vars.AGENTS_APP_ID }}
+          private-key: ${{ secrets.AGENTS_APP_PRIVATE_KEY }}
+
+      - uses: actions/checkout@v7
+        with:
+          token: ${{ steps.app.outputs.token }}
+          fetch-depth: 0
+
+      - uses: ./.github/actions/setup
+
+      - name: Create the story branch
+        id: branch
+        run: |
+          slug=$(printf '%s' "$TITLE" | iconv -f utf-8 -t ascii//TRANSLIT \
+            | tr '[:upper:]' '[:lower:]' | sed -E 's/[^a-z0-9]+/-/g; s/^-+|-+$//g' | cut -c1-40)
+          branch="story/${ISSUE}-${slug}"
+          git switch -c "$branch"
+          echo "name=$branch" >> "$GITHUB_OUTPUT"
+
+      - name: Agent tester
+        uses: anthropics/claude-code-action@v1
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+        with:
+          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          github_token: ${{ steps.app.outputs.token }}
+          prompt: |
+            Write the acceptance tests for issue #${{ github.event.issue.number }}.
+
+            Title: ${{ github.event.issue.title }}
+
+            ${{ github.event.issue.body }}
+
+            Follow your role instructions and CLAUDE.md. Do not commit: the
+            workflow does it. Finish when every AC criterion has its tests and you
+            have checked they fail for the right reason.
+          claude_args: |
+            --agent tester
+            --max-turns 60
+            --allowedTools "Read,Glob,Grep,Edit,Write,Bash(pnpm test),Bash(pnpm test *),Bash(pnpm exec vitest *)"
+
+      - name: Commit and check the gate
+        run: |
+          git config user.name "${{ steps.app.outputs.app-slug }}[bot]"
+          git config user.email "${{ steps.app.outputs.app-slug }}[bot]@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "::error::The tester produced no file."
+            exit 1
+          fi
+          git commit -m "test(#${ISSUE}): acceptance tests"
+          node scripts/ci/check-tests-only.mjs origin/main
+
+      - name: Open the tests PR
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          BRANCH: ${{ steps.branch.outputs.name }}
+        run: |
+          git push -u origin "$BRANCH"
+          cat > /tmp/pr-body.md <<EOF
+          Closes #${ISSUE}
+
+          ## Human gate: test review
+
+          These tests are **red**: no implementation exists yet.
+          They become the developer's contract as soon as you set the
+          \`tests-approved\` label (they are then locked).
+
+          - [ ] Every ACx criterion of the issue has at least one test named "ACx — …"
+          - [ ] Tests check behavior, not implementation
+          - [ ] Boundary values, error cases and invariants covered
+          - [ ] I am happy with the names and locations of the imported API
+          - [ ] No flaky test (clock, randomness, execution order)
+
+          To ask the tester for a fix: comment \`/tester <instruction>\`.
+          EOF
+          gh pr create --draft --base main --head "$BRANCH" \
+            --title "[#${ISSUE}] ${TITLE}" --body-file /tmp/pr-body.md --label "phase:tests"
+
+      - name: Report the failure on the issue
+        if: failure()
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+        run: |
+          gh issue comment "$ISSUE" --body "⚠️ The tester agent failed: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
