@@ -19,7 +19,9 @@ stories as sub-issues.
 
 1. Read `CLAUDE.md` and the existing issues to avoid duplicates:
    `gh issue list --label epic` and `gh issue list --label story`. If the epic
-   already exists, add stories to it instead of creating a second one.
+   already exists, skip step 5: attach the new stories to it with `--parent`
+   and give the human the lines to add to its `Stories (in order)` list (you
+   cannot edit issues).
 2. **Grill first.** Interview the human until the intent is clear: who the
    users are, scope and out of scope, invariants, location privacy, failure
    cases, dependencies between decisions.
@@ -54,7 +56,9 @@ Issue numbers: see the sub-issues of this epic.
 ```
 
 6. Create each approved story **in dependency order**, one command at a time,
-   as a sub-issue of the epic: `gh issue create --label story --parent <epic>`.
+   as a sub-issue of the epic: `gh issue create --label story --parent <epic>`
+   (needs gh 2.94 or newer; on "unknown flag", stop and ask the human to
+   upgrade gh).
    Read the number from each returned URL before creating the next story, and
    reference dependencies by those real numbers (`Depends on #n.`). Use this
    format:
