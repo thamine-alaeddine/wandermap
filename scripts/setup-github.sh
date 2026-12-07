@@ -5,6 +5,7 @@ set -euo pipefail
 
 label() { gh label create "$1" --color "$2" --description "$3" --force; }
 
+label "epic"            "3e4b9e" "Epic grouping user stories, written by the planner"
 label "story"           "1d76db" "User story written by the planner"
 label "ready"           "0e8a16" "HUMAN GATE 1: story approved, starts the tester"
 label "phase:tests"     "fbca04" "Red tests awaiting human review"
