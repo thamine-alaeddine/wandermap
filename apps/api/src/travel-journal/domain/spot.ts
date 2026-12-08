@@ -28,7 +28,7 @@ export class Spot {
     readonly location: Location,
     readonly rating: Rating,
     readonly recommendation: Recommendation | null,
-    readonly createdAt: Date,
+    private readonly createdAtMs: number,
   ) {}
 
   static create(props: CreateSpotProps): Spot {
@@ -42,7 +42,7 @@ export class Spot {
       props.location,
       props.rating,
       recommendation,
-      props.createdAt,
+      props.createdAt.getTime(),
     );
     spot.events.push({
       type: 'SpotCreated',
@@ -53,16 +53,30 @@ export class Spot {
     return spot;
   }
 
+  /** A fresh copy on every read, so callers cannot mutate the spot. */
+  get createdAt(): Date {
+    return new Date(this.createdAtMs);
+  }
+
   get pendingEvents(): readonly SpotCreated[] {
     return [...this.events];
   }
 
-  /** Same owner, same name ignoring case and accents, less than 10 m apart. */
+  /**
+   * Same owner, same name ignoring case and accents, less than 10 m apart.
+   * Takes the shorter of both directions: the floating-point distance is not
+   * exactly symmetric, and the answer must not depend on the order (AC11).
+   */
   isNearDuplicateOf(other: Spot): boolean {
     return (
       this.ownerId === other.ownerId &&
       this.name.normalized === other.name.normalized &&
-      this.location.distanceKmTo(other.location) * 1000 < NEAR_DUPLICATE_DISTANCE_M
+      Math.min(
+        this.location.distanceKmTo(other.location),
+        other.location.distanceKmTo(this.location),
+      ) *
+        1000 <
+        NEAR_DUPLICATE_DISTANCE_M
     );
   }
 }
