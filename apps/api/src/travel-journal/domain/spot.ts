@@ -1,0 +1,68 @@
+import type { Location } from './location.js';
+import type { Rating } from './rating.js';
+import { Recommendation } from './recommendation.js';
+import type { SpotCreated } from './spot-created.js';
+import { SpotName } from './spot-name.js';
+
+/** Two spots of the same owner closer than this, with the same normalized name, are near duplicates. */
+const NEAR_DUPLICATE_DISTANCE_M = 10;
+
+export interface CreateSpotProps {
+  readonly id: string;
+  readonly ownerId: string;
+  readonly name: string;
+  readonly location: Location;
+  readonly rating: Rating;
+  readonly recommendation?: string | undefined;
+  readonly createdAt: Date;
+}
+
+/** A place visited by a traveler. Aggregate root of the travel journal. */
+export class Spot {
+  private readonly events: SpotCreated[] = [];
+
+  private constructor(
+    readonly id: string,
+    readonly ownerId: string,
+    readonly name: SpotName,
+    readonly location: Location,
+    readonly rating: Rating,
+    readonly recommendation: Recommendation | null,
+    readonly createdAt: Date,
+  ) {}
+
+  static create(props: CreateSpotProps): Spot {
+    const recommendation = props.recommendation?.trim()
+      ? Recommendation.create(props.recommendation)
+      : null;
+    const spot = new Spot(
+      props.id,
+      props.ownerId,
+      SpotName.create(props.name),
+      props.location,
+      props.rating,
+      recommendation,
+      props.createdAt,
+    );
+    spot.events.push({
+      type: 'SpotCreated',
+      spotId: spot.id,
+      ownerId: spot.ownerId,
+      occurredAt: spot.createdAt,
+    });
+    return spot;
+  }
+
+  get pendingEvents(): readonly SpotCreated[] {
+    return [...this.events];
+  }
+
+  /** Same owner, same name ignoring case and accents, less than 10 m apart. */
+  isNearDuplicateOf(other: Spot): boolean {
+    return (
+      this.ownerId === other.ownerId &&
+      this.name.normalized === other.name.normalized &&
+      this.location.distanceKmTo(other.location) * 1000 < NEAR_DUPLICATE_DISTANCE_M
+    );
+  }
+}
