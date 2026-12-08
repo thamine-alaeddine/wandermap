@@ -48,6 +48,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 1
+          token: ${{ steps.developer-app.outputs.token || steps.tester-app.outputs.token }}
 
       - uses: ./.github/actions/setup
 
