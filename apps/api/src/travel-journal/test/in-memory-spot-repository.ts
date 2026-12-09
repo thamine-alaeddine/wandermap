@@ -1,8 +1,9 @@
+import type { BoundingBox } from '../domain/bounding-box.js';
 import type { Spot } from '../domain/spot.js';
 import type { SpotRepository } from '../domain/spot-repository.js';
 import type { CallLog } from './call-log.js';
 
-/** In-memory `SpotRepository`; reuses the domain's near-duplicate rule. */
+/** In-memory `SpotRepository`; reuses the domain's near-duplicate and area rules. */
 export class InMemorySpotRepository implements SpotRepository {
   private readonly spots = new Map<string, Spot>();
   private saveFailure: Error | null = null;
@@ -17,6 +18,14 @@ export class InMemorySpotRepository implements SpotRepository {
 
   async findNearDuplicateOf(spot: Spot): Promise<Spot | null> {
     return [...this.spots.values()].find((stored) => stored.isNearDuplicateOf(spot)) ?? null;
+  }
+
+  /** The owner's spots inside `area`, newest first, at most `limit`. */
+  async findByOwnerInArea(ownerId: string, area: BoundingBox, limit: number): Promise<Spot[]> {
+    return [...this.spots.values()]
+      .filter((spot) => spot.ownerId === ownerId && area.contains(spot.location))
+      .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
+      .slice(0, limit);
   }
 
   /** Test helper: every `save` from now on rejects with `error`. */
