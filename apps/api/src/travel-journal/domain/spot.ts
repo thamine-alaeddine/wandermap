@@ -5,7 +5,7 @@ import type { SpotCreated } from './spot-created.js';
 import { SpotName } from './spot-name.js';
 
 /** Two spots of the same owner closer than this, with the same normalized name, are near duplicates. */
-const NEAR_DUPLICATE_DISTANCE_M = 10;
+export const NEAR_DUPLICATE_DISTANCE_M = 10;
 
 export interface CreateSpotProps {
   readonly id: string;
