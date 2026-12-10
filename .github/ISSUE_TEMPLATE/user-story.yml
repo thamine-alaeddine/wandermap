@@ -1,5 +1,5 @@
 name: User story
-description: A testable story, ready for the tester → developer → reviewer flow
+description: A testable story, ready for the developer → reviewer flow
 labels: [story]
 body:
   - type: textarea

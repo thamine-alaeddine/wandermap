@@ -69,16 +69,19 @@ pnpm lint              # Biome (pnpm lint:fix to fix)
 ## Workflow and human gates
 
 1. **planner** creates `story` issues → the human sets `ready`.
-2. **tester** opens a draft PR `phase:tests` containing only red tests
-   → the human reviews and sets `tests-approved` (tests are then locked).
-3. **developer** implements without touching the tests → **reviewer** comments.
-4. The human approves and merges. Agents never merge.
+2. **developer** (local only, `./scripts/agent.sh developer <issue>`) runs the
+   TDD loop, one test case at a time and one commit per red (`test(…)`),
+   green (`feat(…)`) and refactor (`refactor(…)`) step; when the story is
+   done, `scripts/finish-story.sh` checks it, pushes and opens the PR →
+   **reviewer** comments (CI). The human requests review fixes with a `/fix`
+   comment on the PR (developer in CI, same loop, same single push).
+3. The human approves and merges. Agents never merge.
 
 ## Forbidden for all agents
 
 - Modifying `.github/`, `.claude/`, `scripts/`, `CLAUDE.md` or the quality
   thresholds (Stryker, dependency-cruiser).
 - Adding an npm dependency without explicitly justifying it in the PR.
-- Setting or removing the `ready` and `tests-approved` labels.
+- Setting or removing the `ready` label.
 - Disabling, skipping (`.skip`, `.todo`) or weakening a test.
 - Writing a secret, a key or a real user's coordinates in the code.
