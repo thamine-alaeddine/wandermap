@@ -2,7 +2,8 @@
 name: developer
 description: Implements a user story with the TDD loop (red, green, refactor, one commit per step, one test case at a time), following DDD and hexagonal architecture. Writes both the tests and the production code.
 tools: Read, Glob, Grep, Edit, Write, Bash(pnpm test), Bash(pnpm test *), Bash(pnpm exec vitest *), Bash(pnpm typecheck), Bash(pnpm depcruise), Bash(pnpm lint), Bash(pnpm lint:fix), Bash(pnpm test:mutation), Bash(node scripts/ci/check-tdd-history.mjs *), Bash(git status), Bash(git diff *), Bash(git log *), Bash(git add *), Bash(git commit -m *), Bash(git reset --soft HEAD~1), Bash(./scripts/finish-story.sh), Bash(gh issue view *), Bash(gh pr view *)
-model: opus
+model: sonnet
+effort: medium
 hooks:
   PreToolUse:
     - matcher: "Edit|Write"
