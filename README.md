@@ -1,37 +1,42 @@
 # Wandermap
 
 Location-based travel social network, built by a team of Claude agents
-(planner, tester, developer, reviewer) with a human at the critical moments.
+(planner, developer, reviewer) with a human at the critical moments.
 
 ## The flow
 
 ```
- You + planner        tester (CI)            developer (CI)        reviewer (CI)
- ─────────────        ───────────            ──────────────        ─────────────
- "story" issue    ──► draft PR          ──►  implementation   ──►  review
-       │              RED tests               locked tests          comments
-       ▼                    │                                             │
- 🧑 GATE 1                  ▼                                             ▼
- "ready" label        🧑 GATE 2                                     🧑 GATE 3
-                      test review                                 approval
-                      "tests-approved" label                      + merge
+ You + planner        developer (local)           reviewer (CI)
+ ─────────────        ─────────────────           ─────────────
+ "story" issue    ──► TDD loop per case:     ──►  review
+       │              red → green → refactor       comments
+       ▼              one commit per step             │
+ 🧑 GATE 1            push + PR once done             ▼
+ "ready" label        (finish-story.sh)         🧑 GATE 2
+                                                approval + merge
 ```
 
 | Gate | Who | How | What enforces it |
 |---|---|---|---|
-| 1. Story ready | you | `ready` label | the workflow checks the label was set by `MAINTAINER` |
-| 2. Tests approved | you | `tests-approved` label | `tests-approved/pr-<n>` tag + CI job "Approved tests unchanged" |
-| 3. Merge | you | PR approval | branch protection + `CODEOWNERS` + "Merge gate" check |
+| 1. Story ready | you | `ready` label | `scripts/agent.sh developer` refuses an issue without it |
+| 2. Merge | you | PR approval | branch protection + `CODEOWNERS` + "Merge gate" check |
 
 ### Automatic safeguards
 
-- **Test phase** (`story/*` branch): CI requires the PR to contain only test
-  files, existing tests to stay green, and every new spec file to **fail**
-  (a test that is already green proves nothing).
-- **Implementation phase**: no test file may change after your approval;
-  tests, types, architecture and mutation (≥ 80%) must pass.
-- **Agent hooks**: the tester can only write tests, the developer cannot
-  write any test (`.claude/hooks/guard-paths.mjs`).
+- **Local until done**: the developer commits only on its local `story/*`
+  branch. A hook (`.claude/hooks/guard-push.mjs`) blocks `git push` and
+  `gh pr create`; `scripts/finish-story.sh` is the only way out: it runs the
+  full definition of done, then pushes and opens (or updates) the PR.
+- **TDD history** (`finish-story.sh` and CI on `story/*` branches):
+  `scripts/ci/check-tdd-history.mjs` replays every commit. A red commit
+  (`test(…)`) adds exactly one test case, only in test files, and that test
+  fails while all others pass; a green commit (`feat(…)`) follows a red one,
+  touches no test and makes everything pass; a refactor commit
+  (`refactor(…)`) keeps everything green and never removes a test case.
+- **Agent hook** (`.claude/hooks/guard-paths.mjs`): no test edit while the
+  last commit is red, never test and production changes uncommitted together.
+- **CI**: tests, types, lint, architecture and mutation (≥ 80%) must pass on
+  every PR. Mutation testing catches weak or tailored tests.
 - **Permissions**: no agent can modify `.github/`, `.claude/`, `scripts/`,
   `CLAUDE.md` or the quality thresholds, nor merge (`.claude/settings.json`).
 - **Architecture**: `pnpm depcruise` blocks any dependency from the domain to
@@ -61,12 +66,11 @@ App:
 | Agent | Variable | Secret | Repository permissions (read/write unless noted) |
 |---|---|---|---|
 | planner | `PLANNER_APP_ID` | none (local only) | Issues |
-| tester | `TESTER_APP_ID` | `TESTER_APP_PRIVATE_KEY` | Contents, Issues, Pull requests |
-| developer | `DEVELOPER_APP_ID` | `DEVELOPER_APP_PRIVATE_KEY` | Contents, Pull requests, Issues (read) |
+| developer | `DEVELOPER_APP_ID` | `DEVELOPER_APP_PRIVATE_KEY` (`/fix` only) | Contents, Pull requests, Issues (read) |
 | reviewer | `REVIEWER_APP_ID` | `REVIEWER_APP_PRIVATE_KEY` | Pull requests, Contents (read); CI only |
 
 1. For each agent: *Settings → Developer settings → GitHub Apps → New GitHub
-   App* (e.g. `wandermap-tester`, webhook disabled, permissions above),
+   App* (e.g. `wandermap-developer`, webhook disabled, permissions above),
    generate a private key, install the app on the repository.
 2. In the repository, *Settings → Secrets and variables → Actions*: the
    variables and secrets above, plus:
@@ -76,11 +80,13 @@ App:
 | Variable | `MAINTAINER` | your GitHub login |
 | Secret | `CLAUDE_CODE_OAUTH_TOKEN` | output of `claude setup-token` (uses your Claude Pro/Max plan, no API billing) |
 
-3. To run the planner, tester or developer on your machine, keep its key at
+3. To run the planner or developer on your machine, keep its key at
    `~/.config/wandermap/<agent>.pem` (`chmod 600`, never in the repo) and
-   launch it with `./scripts/agent.sh <planner|tester|developer>`: its issues, comments, commits
-   and pushes then come from its app, not from your account. The planner
-   always runs this way; the reviewer only runs in GitHub Actions.
+   launch it with `./scripts/agent.sh planner` or
+   `./scripts/agent.sh developer <issue>`: its issues, commits, pushes and PRs
+   then come from its app, not from your account. The planner always runs
+   this way, the developer too except for `/fix` review fixes; the reviewer
+   only runs in GitHub Actions.
 
 > **Bedrock**: to route model calls through your AWS account, replace
 > `claude_code_oauth_token` with `use_bedrock: "true"` and add an
@@ -95,8 +101,6 @@ App:
   **Require review from Code Owners**, dismiss stale approvals.
 - Require status checks to pass: **`Merge gate`** (the only one needed).
 - Block force pushes.
-- Optional: a *tag ruleset* on `tests-approved/*` so only the developer's
-  app can create or move these tags.
 
 ### 4. Local
 
@@ -115,23 +119,35 @@ pnpm typecheck && pnpm lint && pnpm depcruise && pnpm test && pnpm test:mutation
    The planner interviews you one question at a time before proposing stories.
 2. **Gate 1**: review the created issues, adjust them, set `ready` on the one
    to start.
-3. **Gate 2**: the test PR arrives as a draft. Review it with the checklist,
-   request changes with a `/tester …` comment, then set `tests-approved`.
-4. The developer implements, the reviewer comments. Request fixes with
-   `/dev …`.
-5. **Gate 3**: approve and merge.
-
-**Changing a test after approval**: remove `tests-approved`, push your change
-(or request it with `/tester`), then set the label again: the lock moves to
-the new commit and the developer is relaunched.
+3. **Develop** (locally):
+   ```bash
+   ./scripts/agent.sh developer 12
+   ```
+   The launcher checks the issue is `ready`, checks out
+   `story/12-<title>` from `origin/main` and starts the developer. It runs
+   the TDD loop with one local commit per red, green and refactor step, then
+   `./scripts/finish-story.sh` pushes the branch and opens the PR. The
+   reviewer comments in CI.
+4. **Fixes**: review the tests with the PR checklist, then comment on the PR:
+   ```
+   /fix apply the reviewer's points, except the naming one
+   ```
+   The developer runs in CI with the unresolved review threads, the latest PR
+   comments and your instructions, fixes with new TDD steps and pushes once
+   through `finish-story.sh`; the reviewer and CI run again on that push.
+   Resolve the threads you consider done before the next `/fix`. You can also
+   relaunch `./scripts/agent.sh developer 12` to fix locally.
+5. **Gate 2**: approve and merge.
 
 ## Structure
 
 ```
-.claude/agents/        the 4 roles (prompt + allowed tools + hooks)
-.claude/hooks/         tester / developer write guard
-.github/workflows/     ci, agent-tester, agent-developer (+ reviewer), agent-mention
-scripts/ci/            CI gates (tests only, red tests, lock)
+.claude/agents/        the 3 roles (prompt + allowed tools + hooks)
+.claude/hooks/         developer guards (one TDD step per commit, no push)
+.github/workflows/     ci, agent-reviewer, agent-fix (/fix comments)
+scripts/agent.sh       local launcher (planner, developer)
+scripts/finish-story.sh  definition of done, then push and PR
+scripts/ci/            TDD history replay
 scripts/lib/           single definition of a "test file"
 apps/api/              Node.js backend (DDD + hexagonal)
 apps/mobile/           React Native app (to be initialized)

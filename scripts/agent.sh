@@ -1,15 +1,16 @@
 #!/usr/bin/env bash
 # Runs a Claude agent locally under its own GitHub App, never your gh account.
-# Usage: ./scripts/agent.sh <planner|tester|developer> [claude args…]
-# The reviewer only runs in CI (GitHub Actions).
+# Usage: ./scripts/agent.sh planner [claude args…]
+#        ./scripts/agent.sh developer <issue> [claude args…]
+# The developer works on a local story/<issue>-<title> branch and pushes only
+# through scripts/finish-story.sh. The reviewer only runs in CI.
 # Needs the <AGENT>_APP_ID repo variable and ~/.config/wandermap/<agent>.pem.
 set -euo pipefail
 
-agent="${1:?usage: $0 <planner|tester|developer> [claude args…]}"
+agent="${1:?usage: $0 planner|developer <issue> [claude args…]}"
 shift
 case "$agent" in
   planner)   perms='{"issues":"write","metadata":"read"}' ;;
-  tester)    perms='{"contents":"write","pull_requests":"write","issues":"write","metadata":"read"}' ;;
   developer) perms='{"contents":"write","pull_requests":"write","issues":"read","metadata":"read"}' ;;
   *) echo "Unknown agent: $agent" >&2; exit 1 ;;
 esac
@@ -44,4 +45,27 @@ export GIT_CONFIG_KEY_0='url.https://github.com/.insteadOf' GIT_CONFIG_VALUE_0='
 export GIT_CONFIG_KEY_1='credential.https://github.com.helper' GIT_CONFIG_VALUE_1=''
 export GIT_CONFIG_KEY_2='credential.https://github.com.helper' GIT_CONFIG_VALUE_2='!gh auth git-credential'
 
-exec claude --agent "$agent" "$@"
+[ "$agent" = developer ] || exec claude --agent "$agent" "$@"
+
+issue="${1:?usage: $0 developer <issue> [claude args…]}"
+shift
+gh issue view "$issue" --json labels -q '.labels[].name' | grep -qx ready \
+  || { echo "Issue #$issue is not labelled ready: the story needs your approval first." >&2; exit 1; }
+
+title=$(gh issue view "$issue" --json title -q .title)
+slug=$(printf '%s' "$title" | iconv -f utf-8 -t ascii//TRANSLIT \
+  | tr '[:upper:]' '[:lower:]' | sed -E 's/[^a-z0-9]+/-/g; s/^-+|-+$//g' | cut -c1-40)
+branch="story/${issue}-${slug}"
+
+if [ "$(git symbolic-ref --quiet --short HEAD || true)" != "$branch" ]; then
+  [ -z "$(git status --porcelain --untracked-files=no)" ] || { echo "Uncommitted changes: commit or stash them first." >&2; exit 1; }
+  if git show-ref --verify --quiet "refs/heads/$branch"; then
+    git switch "$branch"
+  else
+    git fetch --quiet origin main
+    git switch -c "$branch" origin/main
+  fi
+fi
+
+exec claude --agent developer "$@" \
+  "Implement issue #$issue with the TDD loop on branch $branch, then run ./scripts/finish-story.sh. If its PR already exists, apply the review fixes first."

@@ -1,10 +1,7 @@
 name: CI
 
-# Three phases, detected automatically for each PR:
-#   tests          story/* branch, not approved yet  → only red tests are expected
-#   implementation tests-approved/pr-<n> tag present → locked tests + mutation
-#   standard       any other PR, and main            → full CI
 # The only check to make required in branch protection is "Merge gate".
+# "TDD history" runs on story/* branches, pushed by the developer agent.
 
 on:
   pull_request:
@@ -18,40 +15,9 @@ concurrency:
 permissions:
   contents: read
 
-env:
-  BASE_REF: origin/${{ github.base_ref || 'main' }}
-
 jobs:
-  phase:
-    name: Phase
-    runs-on: ubuntu-latest
-    outputs:
-      phase: ${{ steps.detect.outputs.phase }}
-      lock: ${{ steps.detect.outputs.lock }}
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
-          fetch-depth: 0
-      - id: detect
-        env:
-          PR: ${{ github.event.pull_request.number }}
-          BRANCH: ${{ github.head_ref }}
-        run: |
-          lock="refs/tags/tests-approved/pr-${PR}"
-          if [ -n "$PR" ] && git rev-parse -q --verify "$lock" >/dev/null; then
-            echo "phase=implementation" >> "$GITHUB_OUTPUT"
-            echo "lock=$lock" >> "$GITHUB_OUTPUT"
-          elif [[ "$BRANCH" == story/* ]]; then
-            echo "phase=tests" >> "$GITHUB_OUTPUT"
-          else
-            echo "phase=standard" >> "$GITHUB_OUTPUT"
-          fi
-          cat "$GITHUB_OUTPUT"
-
   quality:
     name: Lint, architecture, types
-    needs: phase
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -61,46 +27,10 @@ jobs:
       - uses: ./.github/actions/setup
       - run: pnpm lint
       - run: pnpm depcruise
-      # In the tests phase, the code imported by the new tests does not exist yet.
-      - if: needs.phase.outputs.phase != 'tests'
-        run: pnpm typecheck
-
-  tests-gate:
-    name: Tests gate (tests only, and red)
-    needs: phase
-    if: needs.phase.outputs.phase == 'tests'
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          ref: ${{ github.event.pull_request.head.sha }}
-          fetch-depth: 0
-      - uses: ./.github/actions/setup
-      - name: PR contains only test files
-        run: node scripts/ci/check-tests-only.mjs "$BASE_REF"
-      - name: Existing tests stay green
-        run: node scripts/ci/run-unchanged-tests.mjs "$BASE_REF"
-      - name: New tests are red
-        run: node scripts/ci/red-check.mjs "$BASE_REF"
-
-  test-lock:
-    name: Approved tests unchanged
-    needs: phase
-    if: needs.phase.outputs.phase == 'implementation'
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          ref: ${{ github.event.pull_request.head.sha }}
-          fetch-depth: 0
-      - run: node scripts/ci/check-test-lock.mjs "${{ needs.phase.outputs.lock }}"
+      - run: pnpm typecheck
 
   tests:
     name: Tests
-    needs: phase
-    if: needs.phase.outputs.phase != 'tests'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -110,10 +40,22 @@ jobs:
       - uses: ./.github/actions/setup
       - run: pnpm test
 
+  tdd-history:
+    name: TDD history
+    if: startsWith(github.head_ref, 'story/')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+      - uses: ./.github/actions/setup
+      - run: node scripts/ci/check-tdd-history.mjs "origin/${{ github.base_ref }}"
+
   mutation:
     name: Mutation tests
-    needs: [phase, tests]
-    if: needs.phase.outputs.phase != 'tests'
+    needs: tests
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -131,15 +73,10 @@ jobs:
 
   merge-gate:
     name: Merge gate
-    needs: [phase, quality, tests-gate, test-lock, tests, mutation]
+    needs: [quality, tests, tdd-history, mutation]
     if: always()
     runs-on: ubuntu-latest
     steps:
-      - name: A tests-phase PR cannot be merged
-        if: needs.phase.outputs.phase == 'tests'
-        run: |
-          echo "::error::Red tests awaiting approval: set 'tests-approved' to start the implementation."
-          exit 1
       - name: All required jobs are green
         if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
         run: exit 1

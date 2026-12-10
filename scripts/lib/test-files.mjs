@@ -1,6 +1,6 @@
 // Single source of truth for what a "test file" is.
-// Used by the agents' hook (.claude/hooks/guard-paths.mjs)
-// and by the CI gates (scripts/ci/*.mjs).
+// Used by the developer's hook (.claude/hooks/guard-paths.mjs)
+// and by the TDD history check (scripts/ci/check-tdd-history.mjs).
 
 const TEST_FILE = /\.spec\.tsx?$/;
 const TEST_DIR = /(^|\/)(test|__fixtures__)\//;

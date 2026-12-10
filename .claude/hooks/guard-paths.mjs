@@ -1,18 +1,19 @@
 #!/usr/bin/env node
-// PreToolUse hook (Edit|Write) attached to the tester and developer agents.
-//   guard-paths.mjs tests-only  → the agent may write ONLY test files
-//   guard-paths.mjs no-tests    → the agent may write NO test file
+// PreToolUse hook (Edit|Write) of the developer agent: keeps the TDD loop one
+// step per commit, so scripts/ci/check-tdd-history.mjs can replay it.
+//   - no test edit while HEAD is a red commit (make it green first)
+//   - never test files and production code in the same uncommitted change
 // Exit code 2 = write blocked; the stderr message is sent back to the agent.
-// Local safeguard only: the real lock is CI (scripts/ci/).
+// Local safeguard only: the real check is the history replay in the workflow.
 
+import { execFileSync } from 'node:child_process';
 import { relative, resolve } from 'node:path';
 import { isTestFile } from '../../scripts/lib/test-files.mjs';
 
-const mode = process.argv[2];
-if (mode !== 'tests-only' && mode !== 'no-tests') {
-  console.error(`guard-paths: unknown mode "${mode}"`);
+const block = (message) => {
+  console.error(`Blocked: ${message}`);
   process.exit(2);
-}
+};
 
 let raw = '';
 for await (const chunk of process.stdin) raw += chunk;
@@ -21,8 +22,7 @@ let input;
 try {
   input = JSON.parse(raw);
 } catch {
-  console.error('guard-paths: unreadable JSON input, write blocked as a precaution.');
-  process.exit(2);
+  block('unreadable hook input, write refused as a precaution.');
 }
 
 const filePath = input?.tool_input?.file_path;
@@ -30,29 +30,34 @@ if (!filePath) process.exit(0);
 
 const root = process.env.CLAUDE_PROJECT_DIR ?? input.cwd ?? process.cwd();
 const rel = relative(root, resolve(root, filePath)).replaceAll('\\', '/');
+if (rel.startsWith('..')) block(`${filePath} is outside the repository.`);
 
-if (rel.startsWith('..')) {
-  console.error(`Blocked: ${filePath} is outside the repository.`);
-  process.exit(2);
-}
+const isProduction = (path) => path.startsWith('apps/') && !isTestFile(path);
+if (!isTestFile(rel) && !isProduction(rel)) process.exit(0);
 
-const test = isTestFile(rel);
+const git = (...args) => execFileSync('git', args, { cwd: root, encoding: 'utf8' });
+const headIsRed = /^test\(/.test(git('log', '-1', '--format=%s'));
+const pending = git('status', '--porcelain', '--untracked-files=all')
+  .split('\n')
+  .filter(Boolean)
+  .map((line) => line.slice(3).split(' -> ').pop());
 
-if (mode === 'tests-only' && !test) {
-  console.error(
-    `Blocked: ${rel} is not a test file. ` +
-      'The tester role only writes *.spec.ts files or files in test/ or __fixtures__/. ' +
-      'Leave production code to the developer.',
+if (isTestFile(rel)) {
+  if (headIsRed) {
+    block(
+      `${rel} is a test file and the last commit is red. Make it pass with production code ` +
+        'and commit it as feat(…) first. To redo the red step instead: git reset --soft HEAD~1.',
+    );
+  }
+  if (pending.some(isProduction)) {
+    block(
+      `${rel} is a test file but production code is uncommitted. Commit it as feat(…) or refactor(…) first.`,
+    );
+  }
+} else if (pending.some(isTestFile)) {
+  block(
+    `${rel} is production code but test changes are uncommitted. Commit the failing test as test(…) first.`,
   );
-  process.exit(2);
-}
-
-if (mode === 'no-tests' && test) {
-  console.error(
-    `Blocked: ${rel} is a test file approved by the human and locked. ` +
-      'If this test looks wrong, explain it in a PR comment and stop.',
-  );
-  process.exit(2);
 }
 
 process.exit(0);

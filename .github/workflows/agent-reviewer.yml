@@ -1,0 +1,54 @@
+name: "Agent · reviewer"
+
+# The developer works locally and pushes a story/* branch only when the story
+# is done (scripts/finish-story.sh), so every push is ready for review.
+# Human gate 2: the maintainer approves and merges.
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+concurrency:
+  group: agent-review-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  review:
+    if: >-
+      startsWith(github.event.pull_request.head.ref, 'story/') &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - id: app
+        uses: actions/create-github-app-token@v3
+        with:
+          app-id: ${{ vars.REVIEWER_APP_ID }}
+          private-key: ${{ secrets.REVIEWER_APP_PRIVATE_KEY }}
+
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+
+      - name: Agent reviewer
+        uses: anthropics/claude-code-action@v1
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          github_token: ${{ steps.app.outputs.token }}
+          prompt: |
+            Review PR ${{ github.repository }}#${{ github.event.pull_request.number }}
+            following your role instructions, post your inline comments, then a
+            summary comment.
+          claude_args: |
+            --agent reviewer
+            --max-turns 40
+            --allowedTools "Read,Glob,Grep,Bash(gh pr view *),Bash(gh pr diff *),Bash(gh pr comment *),mcp__github_inline_comment__create_inline_comment"

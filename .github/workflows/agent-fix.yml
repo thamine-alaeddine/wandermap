@@ -1,0 +1,139 @@
+name: "Agent · review fixes"
+
+# The maintainer comments "/fix [instructions]" on a story/* PR. The developer
+# applies the unresolved review threads and the instructions with the TDD loop,
+# then scripts/finish-story.sh checks the definition of done and pushes once;
+# the reviewer and CI run again on that push.
+
+on:
+  issue_comment:
+    types: [created]
+
+concurrency:
+  group: agent-fix-${{ github.event.issue.number }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  fix:
+    if: >-
+      github.event.issue.pull_request &&
+      github.event.comment.user.login == vars.MAINTAINER &&
+      startsWith(github.event.comment.body, '/fix')
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      PR: ${{ github.event.issue.number }}
+    steps:
+      - id: app
+        uses: actions/create-github-app-token@v3
+        with:
+          app-id: ${{ vars.DEVELOPER_APP_ID }}
+          private-key: ${{ secrets.DEVELOPER_APP_PRIVATE_KEY }}
+
+      - name: Check the PR
+        id: pr
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+        run: |
+          read -r branch state fork < <(gh pr view "$PR" --repo "$GITHUB_REPOSITORY" \
+            --json headRefName,state,isCrossRepository -q '"\(.headRefName) \(.state) \(.isCrossRepository)"')
+          if [ "$state" != OPEN ] || [ "$fork" != false ] || [[ "$branch" != story/* ]]; then
+            echo "::error::/fix only works on an open story/* PR from this repository."
+            exit 1
+          fi
+          echo "branch=$branch" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ steps.pr.outputs.branch }}
+          token: ${{ steps.app.outputs.token }}
+          fetch-depth: 0
+
+      - uses: ./.github/actions/setup
+
+      - name: Collect the review
+        id: review
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          COMMENT: ${{ github.event.comment.body }}
+        run: |
+          owner="${GITHUB_REPOSITORY%/*}" name="${GITHUB_REPOSITORY#*/}"
+          {
+            echo "## Instructions from the maintainer"
+            printf '%s\n' "${COMMENT#/fix}"
+            echo
+            echo "## Unresolved review threads"
+            gh api graphql -F owner="$owner" -F name="$name" -F pr="$PR" -f query='
+              query($owner: String!, $name: String!, $pr: Int!) {
+                repository(owner: $owner, name: $name) {
+                  pullRequest(number: $pr) {
+                    reviewThreads(first: 100) {
+                      nodes {
+                        isResolved path line
+                        comments(first: 20) { nodes { author { login } body } }
+                      }
+                    }
+                  }
+                }
+              }' --jq '.data.repository.pullRequest.reviewThreads.nodes[]
+                | select(.isResolved | not)
+                | "### \(.path):\(.line // "outdated")\n" + ([.comments.nodes[] | "- \(.author.login): \(.body)"] | join("\n")) + "\n"'
+            echo
+            echo "## Latest PR comments"
+            gh pr view "$PR" --json comments \
+              --jq '.comments[-5:][] | select(.body | startswith("/fix") | not) | "### \(.author.login)\n\(.body)\n"'
+          } > "$RUNNER_TEMP/review.md"
+          delimiter="REVIEW_$(openssl rand -hex 8)"
+          { echo "text<<$delimiter"; cat "$RUNNER_TEMP/review.md"; echo "$delimiter"; } >> "$GITHUB_OUTPUT"
+          echo "start=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+      - name: Configure the commit author
+        run: |
+          git config user.name "${{ steps.app.outputs.app-slug }}[bot]"
+          git config user.email "${{ steps.app.outputs.app-slug }}[bot]@users.noreply.github.com"
+
+      - name: Agent developer
+        uses: anthropics/claude-code-action@v1
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          github_token: ${{ steps.app.outputs.token }}
+          prompt: |
+            Fix the review of PR #${{ github.event.issue.number }} on branch
+            ${{ steps.pr.outputs.branch }}, following your role instructions
+            ("Review fixes") and CLAUDE.md. Apply each point with the TDD loop,
+            then run ./scripts/finish-story.sh. If a point is wrong or out of
+            scope, skip it and say why in your final message.
+
+            ${{ steps.review.outputs.text }}
+          claude_args: |
+            --agent developer
+            --max-turns 120
+            --allowedTools "Read,Glob,Grep,Edit,Write,Bash(pnpm test),Bash(pnpm test *),Bash(pnpm exec vitest *),Bash(pnpm typecheck),Bash(pnpm depcruise),Bash(pnpm lint),Bash(pnpm lint:fix),Bash(pnpm test:mutation),Bash(node scripts/ci/check-tdd-history.mjs *),Bash(git status),Bash(git diff *),Bash(git log *),Bash(git add *),Bash(git commit -m *),Bash(git reset --soft HEAD~1),Bash(./scripts/finish-story.sh),Bash(gh issue view *),Bash(gh pr view *)"
+
+      - name: Check the fixes were pushed
+        env:
+          BRANCH: ${{ steps.pr.outputs.branch }}
+          START: ${{ steps.review.outputs.start }}
+        run: |
+          git fetch --quiet origin "$BRANCH"
+          if [ "$(git rev-parse HEAD)" = "$START" ]; then
+            echo "::notice::The developer made no change (see its final message)."
+          elif [ "$(git rev-parse HEAD)" != "$(git rev-parse "origin/$BRANCH")" ]; then
+            echo "::error::Fixes were committed but not pushed: scripts/finish-story.sh did not succeed."
+            exit 1
+          fi
+
+      - name: Report the failure on the PR
+        if: failure()
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+        run: |
+          gh pr comment "$PR" --repo "$GITHUB_REPOSITORY" --body "⚠️ /fix failed: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"

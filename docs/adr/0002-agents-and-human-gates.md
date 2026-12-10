@@ -1,6 +1,6 @@
 # ADR 0002 — Agent-driven development with human gates
 
-- Status: accepted
+- Status: superseded by [ADR 0003](0003-developer-writes-its-own-tests.md)
 - Date: 2026-12-05
 
 ## Context
