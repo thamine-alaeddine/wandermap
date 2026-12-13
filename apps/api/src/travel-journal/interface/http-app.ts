@@ -1,4 +1,4 @@
-import Fastify from 'fastify';
+import Fastify, { type FastifyError } from 'fastify';
 import type { TokenVerifier } from '../../shared-kernel/authenticated-user.js';
 import { DomainError } from '../../shared-kernel/domain-error.js';
 import type { CreateSpot, CreateSpotInput } from '../application/create-spot.js';
@@ -14,7 +14,7 @@ export const buildTravelJournalHttpApp = ({
 }: TravelJournalHttpDependencies) => {
   const app = Fastify();
 
-  app.setErrorHandler((error, _request, reply) => {
+  app.setErrorHandler((error: FastifyError, _request, reply) => {
     if (error.statusCode === 400) return reply.status(400).send({ code: 'INVALID_REQUEST' });
     throw error;
   });
