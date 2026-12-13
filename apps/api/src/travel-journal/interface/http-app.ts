@@ -23,6 +23,9 @@ export const buildTravelJournalHttpApp = ({
 
   app.setErrorHandler((error: FastifyError, _request, reply) => {
     if (error.statusCode === 400) return reply.status(400).send({ code: 'INVALID_REQUEST' });
+    if (error.statusCode === 415) {
+      return reply.status(415).send({ code: 'UNSUPPORTED_MEDIA_TYPE' });
+    }
     return reply.status(500).send({ code: 'INTERNAL_ERROR' });
   });
 
