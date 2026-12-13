@@ -14,10 +14,11 @@ export const buildTravelJournalHttpApp = ({
   const app = Fastify();
 
   app.post('/me/spots', async (request, reply) => {
-    const token = (request.headers.authorization ?? '').replace('Bearer ', '');
-    const user = await tokens.verify(token);
+    const header = request.headers.authorization ?? '';
+    const user = header.startsWith('Bearer ') ? await tokens.verify(header.slice(7)) : null;
+    if (!user) return reply.status(401).send({ code: 'UNAUTHORIZED' });
     const body = request.body as Omit<CreateSpotInput, 'ownerId'>;
-    const { spotId } = await createSpot.execute({ ...body, ownerId: user?.userId ?? '' });
+    const { spotId } = await createSpot.execute({ ...body, ownerId: user.userId });
     return reply.status(201).send({ id: spotId });
   });
 
