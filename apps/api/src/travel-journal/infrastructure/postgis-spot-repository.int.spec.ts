@@ -2,6 +2,7 @@ import type pg from 'pg';
 import { afterAll, beforeAll, describe } from 'vitest';
 import { type PostgisTestServer, startPostgisTestServer } from '../test/postgis-test-server.js';
 import {
+  breaksCreationTiesByIdentifier,
   findsANearDuplicateBelowTenMetersOnly,
   handlesAnAreaAcrossTheAntimeridian,
   includesTheEdgesOfTheAreaOnly,
@@ -37,4 +38,5 @@ describe('AC1 — SpotRepository contract: PostGIS', () => {
   includesTheEdgesOfTheAreaOnly(fresh);
   handlesAnAreaAcrossTheAntimeridian(fresh);
   findsANearDuplicateBelowTenMetersOnly(fresh);
+  breaksCreationTiesByIdentifier(fresh);
 });

@@ -20,11 +20,11 @@ export class InMemorySpotRepository implements SpotRepository {
     return [...this.spots.values()].find((stored) => stored.isNearDuplicateOf(spot)) ?? null;
   }
 
-  /** The owner's spots inside `area`, newest first, at most `limit`. */
+  /** The owner's spots inside `area`, newest first (ties by id), at most `limit`. */
   async findByOwnerInArea(ownerId: string, area: BoundingBox, limit: number): Promise<Spot[]> {
     return [...this.spots.values()]
       .filter((spot) => spot.ownerId === ownerId && area.contains(spot.location))
-      .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
+      .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime() || a.id.localeCompare(b.id))
       .slice(0, limit);
   }
 

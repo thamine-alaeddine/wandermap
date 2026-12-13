@@ -142,3 +142,17 @@ export const findsANearDuplicateBelowTenMetersOnly = (fresh: FreshRepository): v
     expect(at10).toBeNull();
   });
 };
+
+export const breaksCreationTiesByIdentifier = (fresh: FreshRepository): void => {
+  it('AC5 — spots created at the same instant come back ordered by id', async () => {
+    // Given
+    const spots = await fresh();
+    for (const id of ['c', 'a', 'b']) {
+      await spots.save(aSpot({ id }));
+    }
+    // When
+    const result = await spots.findByOwnerInArea('owner-a', WHOLE_WORLD, LIMIT);
+    // Then
+    expect(result.map((spot) => spot.id)).toEqual(['a', 'b', 'c']);
+  });
+};
