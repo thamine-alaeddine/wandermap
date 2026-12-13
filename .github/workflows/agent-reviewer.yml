@@ -42,6 +42,7 @@ jobs:
         env:
           GH_TOKEN: ${{ steps.app.outputs.token }}
         with:
+          allowed_bots: "wandermap-developer"
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           github_token: ${{ steps.app.outputs.token }}
           prompt: |
