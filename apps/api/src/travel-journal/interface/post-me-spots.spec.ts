@@ -71,6 +71,10 @@ const aBody = (overrides: Record<string, unknown> = {}): Record<string, unknown>
   ...overrides,
 });
 
+/** `aBody()` without `field`. */
+const aBodyWithout = (field: string): Record<string, unknown> =>
+  Object.fromEntries(Object.entries(aBody()).filter(([key]) => key !== field));
+
 describe('POST /me/spots', () => {
   it('AC1 — creates the spot, answers 201 with its id and publishes SpotCreated', async () => {
     // Given a signed-in user
@@ -180,5 +184,36 @@ describe('POST /me/spots', () => {
     // And the use case never drew an id: the next valid call gets the first one
     const next = await post({ body: aBody() });
     expect(next.json()).toEqual({ id: 'spot-1' });
+  });
+
+  it('AC4 — answers 400 INVALID_REQUEST for a missing field or a wrong type, saving nothing', async () => {
+    // Given a signed-in user and bodies with a missing field or a wrong type
+    const { post, spots, events } = setUp();
+    const bodies: [string, unknown][] = [
+      ['a missing name', aBodyWithout('name')],
+      ['a missing latitude', aBodyWithout('latitude')],
+      ['a missing longitude', aBodyWithout('longitude')],
+      ['a missing rating', aBodyWithout('rating')],
+      ['a numeric name', aBody({ name: 42 })],
+      ['a null name', aBody({ name: null })],
+      ['a string latitude', aBody({ latitude: '12.5' })],
+      ['a null latitude', aBody({ latitude: null })],
+      ['a string longitude', aBody({ longitude: '0' })],
+      ['a string rating', aBody({ rating: '4' })],
+      ['a boolean rating', aBody({ rating: true })],
+      ['a numeric recommendation', aBody({ recommendation: 42 })],
+      ['an array body', [aBody()]],
+    ];
+
+    for (const [label, body] of bodies) {
+      // When the body is posted
+      const response = await post({ body });
+
+      // Then 400 INVALID_REQUEST
+      expect(response.statusCode, label).toBe(400);
+      expect(response.json(), label).toMatchObject({ code: 'INVALID_REQUEST' });
+    }
+    expect(spots.all()).toEqual([]);
+    expect(events.published).toEqual([]);
   });
 });
