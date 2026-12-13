@@ -25,7 +25,7 @@ export const toRow = (spot: Spot): SpotRow => ({
 });
 
 export const fromRow = (row: SpotRow): Spot =>
-  Spot.create({
+  Spot.reconstitute({
     id: row.id,
     ownerId: row.owner_id,
     name: row.name,
