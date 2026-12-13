@@ -1,3 +1,4 @@
+import type { FastifyBaseLogger } from 'fastify';
 import { afterEach, describe, expect, it } from 'vitest';
 import { FixedClock } from '../../shared-kernel/test/fixed-clock.js';
 import { InMemoryTokenVerifier } from '../../shared-kernel/test/in-memory-token-verifier.js';
@@ -21,7 +22,7 @@ afterEach(async () => {
   await Promise.all(apps.splice(0).map((app) => app.close()));
 });
 
-const setUp = () => {
+const setUp = (logger?: FastifyBaseLogger) => {
   const spots = new InMemorySpotRepository();
   const events = new RecordingEventPublisher();
   const tokens = new InMemoryTokenVerifier({ [ALICE_TOKEN]: ALICE, [BOB_TOKEN]: BOB });
@@ -31,7 +32,7 @@ const setUp = () => {
     ids: new SequentialIdGenerator('spot'),
     clock: new FixedClock(NOW),
   });
-  const app = buildTravelJournalHttpApp({ createSpot, tokens });
+  const app = buildTravelJournalHttpApp({ createSpot, tokens, ...(logger ? { logger } : {}) });
   apps.push(app);
 
   type InjectOptions = {
@@ -409,5 +410,35 @@ describe('POST /me/spots', () => {
     expect(response.statusCode).toBe(413);
     expect(response.json()).toMatchObject({ code: 'PAYLOAD_TOO_LARGE' });
     expect(spots.all()).toEqual([]);
+  });
+
+  it('AC7 — logs an unexpected error server-side without returning it', async () => {
+    // Given a logger that records its error entries
+    const logged: unknown[] = [];
+    const logger: FastifyBaseLogger = {
+      level: 'info',
+      silent: () => {},
+      info: () => {},
+      debug: () => {},
+      trace: () => {},
+      warn: () => {},
+      fatal: () => {},
+      error: (...entry: unknown[]) => {
+        logged.push(entry);
+      },
+      child: () => logger,
+    };
+    const { post, spots } = setUp(logger);
+    spots.failSavesWith(new Error('insert failed'));
+
+    // When the repository fails
+    const response = await post({ body: aBody() });
+
+    // Then the client gets a generic 500 and the error is in the logs
+    expect(response.statusCode).toBe(500);
+    expect(response.payload).not.toContain('insert failed');
+    expect(
+      JSON.stringify(logged, (_key, value) => (value instanceof Error ? value.message : value)),
+    ).toContain('insert failed');
   });
 });
