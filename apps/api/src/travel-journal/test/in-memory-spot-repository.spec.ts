@@ -6,6 +6,7 @@ import {
   handlesAnAreaAcrossTheAntimeridian,
   includesTheEdgesOfTheAreaOnly,
   neverReturnsAnotherOwnersSpots,
+  overwritesASpotSavedTwice,
   readsBackEverySpotField,
   returnsTheNewestSpotsFirstUpToTheLimit,
 } from './spot-repository-contract.js';
@@ -20,4 +21,5 @@ describe('AC1 — SpotRepository contract: in memory', () => {
   handlesAnAreaAcrossTheAntimeridian(fresh);
   findsANearDuplicateBelowTenMetersOnly(fresh);
   breaksCreationTiesByIdentifier(fresh);
+  overwritesASpotSavedTwice(fresh);
 });

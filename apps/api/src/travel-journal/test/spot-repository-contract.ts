@@ -156,3 +156,17 @@ export const breaksCreationTiesByIdentifier = (fresh: FreshRepository): void => 
     expect(result.map((spot) => spot.id)).toEqual(['a', 'b', 'c']);
   });
 };
+
+export const overwritesASpotSavedTwice = (fresh: FreshRepository): void => {
+  it('AC2 — saving a spot again keeps one spot with the latest values', async () => {
+    // Given
+    const spots = await fresh();
+    await spots.save(aSpot({ id: 'same', name: 'Old name', rating: Rating.create(2) }));
+    const latest = aSpot({ id: 'same', name: 'New name', rating: Rating.create(5) });
+    // When
+    await spots.save(latest);
+    // Then
+    const result = await spots.findByOwnerInArea('owner-a', WHOLE_WORLD, LIMIT);
+    expect(result.map(snapshotOf)).toEqual([snapshotOf(latest)]);
+  });
+};
