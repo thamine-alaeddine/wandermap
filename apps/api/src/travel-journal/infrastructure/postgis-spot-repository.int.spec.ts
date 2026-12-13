@@ -1,0 +1,28 @@
+import type pg from 'pg';
+import { afterAll, beforeAll, describe } from 'vitest';
+import { type PostgisTestServer, startPostgisTestServer } from '../test/postgis-test-server.js';
+import { readsBackEverySpotField } from '../test/spot-repository-contract.js';
+import { migrate } from './migrate.js';
+import { PostgisSpotRepository } from './postgis-spot-repository.js';
+
+describe('AC1 — SpotRepository contract: PostGIS', () => {
+  let server: PostgisTestServer;
+  let pool: pg.Pool;
+
+  beforeAll(async () => {
+    server = await startPostgisTestServer();
+    pool = await server.emptyDatabase('contract');
+    await migrate(pool);
+  }, 120_000);
+
+  afterAll(async () => {
+    await server.stop();
+  });
+
+  const fresh = async () => {
+    await pool.query('TRUNCATE spot');
+    return new PostgisSpotRepository(pool);
+  };
+
+  readsBackEverySpotField(fresh);
+});
