@@ -153,4 +153,32 @@ describe('POST /me/spots', () => {
     expect(spots.all().map((spot) => spot.ownerId)).toEqual([ALICE, BOB]);
     expect(events.published.map((event) => event.ownerId)).toEqual([ALICE, BOB]);
   });
+
+  it('AC3 — answers 401 UNAUTHORIZED for a missing or invalid token, without invoking the use case', async () => {
+    // Given requests whose credentials are missing or invalid
+    const { post, spots, events } = setUp();
+    const credentials: (string | null)[] = [
+      null,
+      'Bearer token-mallory',
+      'Bearer ',
+      ALICE_TOKEN,
+      `Basic ${ALICE_TOKEN}`,
+      `Bearer ${ALICE_TOKEN}x`,
+    ];
+
+    for (const authorization of credentials) {
+      // When the spot is posted
+      const response = await post({ authorization, body: aBody() });
+
+      // Then 401 and nothing happened
+      expect(response.statusCode).toBe(401);
+      expect(response.json()).toMatchObject({ code: 'UNAUTHORIZED' });
+    }
+    expect(spots.all()).toEqual([]);
+    expect(events.published).toEqual([]);
+
+    // And the use case never drew an id: the next valid call gets the first one
+    const next = await post({ body: aBody() });
+    expect(next.json()).toEqual({ id: 'spot-1' });
+  });
 });
