@@ -2,6 +2,7 @@ import Fastify, { type FastifyBaseLogger, type FastifyError } from 'fastify';
 import type { AuthenticatedUser, TokenVerifier } from '../../shared-kernel/authenticated-user.js';
 import { DomainError } from '../../shared-kernel/domain-error.js';
 import type { CreateSpot, CreateSpotInput } from '../application/create-spot.js';
+import type { ListMySpotsInArea } from '../application/list-my-spots-in-area.js';
 import { DuplicateSpotError } from '../domain/duplicate-spot-error.js';
 
 declare module 'fastify' {
@@ -12,12 +13,14 @@ declare module 'fastify' {
 
 export interface TravelJournalHttpDependencies {
   readonly createSpot: CreateSpot;
+  readonly listMySpotsInArea: ListMySpotsInArea;
   readonly tokens: TokenVerifier;
   readonly logger?: FastifyBaseLogger;
 }
 
 export const buildTravelJournalHttpApp = ({
   createSpot,
+  listMySpotsInArea,
   tokens,
   logger,
 }: TravelJournalHttpDependencies) => {
@@ -66,6 +69,32 @@ export const buildTravelJournalHttpApp = ({
       }
       throw error;
     }
+  });
+
+  app.get('/me/spots', async (request) => {
+    const { bbox } = request.query as { bbox: string };
+    const [south, west, north, east] = bbox.split(',').map(Number) as [
+      number,
+      number,
+      number,
+      number,
+    ];
+    const spots = await listMySpotsInArea.execute({
+      ownerId: request.user.userId,
+      south,
+      west,
+      north,
+      east,
+    });
+    return spots.map((spot) => ({
+      id: spot.id,
+      name: spot.name.value,
+      latitude: spot.location.latitude,
+      longitude: spot.location.longitude,
+      rating: spot.rating.value,
+      recommendation: spot.recommendation?.value ?? null,
+      createdAt: spot.createdAt.toISOString(),
+    }));
   });
 
   return app;
