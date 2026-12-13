@@ -355,4 +355,28 @@ describe('POST /me/spots', () => {
     expectNoLeak(verifierResponse.payload, verifierMessage);
     expect(failingVerifier.spots.all()).toEqual([]);
   });
+
+  it('AC3 — answers 401 before the body is parsed, whatever its content', async () => {
+    // Given a request without token
+    const { post, app } = setUp();
+
+    // When its body is malformed JSON
+    const malformed = await post({ authorization: null, rawBody: '{"name": ' });
+
+    // Then 401, not 400
+    expect(malformed.statusCode).toBe(401);
+    expect(malformed.json()).toMatchObject({ code: 'UNAUTHORIZED' });
+
+    // When its body has an unsupported content type
+    const xml = await app.inject({
+      method: 'POST',
+      url: '/me/spots',
+      headers: { 'content-type': 'application/xml' },
+      payload: '<spot/>',
+    });
+
+    // Then 401, not 415
+    expect(xml.statusCode).toBe(401);
+    expect(xml.json()).toMatchObject({ code: 'UNAUTHORIZED' });
+  });
 });
