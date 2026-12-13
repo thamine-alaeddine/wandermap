@@ -6,6 +6,7 @@ import {
   findsANearDuplicateBelowTenMetersOnly,
   handlesAnAreaAcrossTheAntimeridian,
   includesTheEdgesOfTheAreaOnly,
+  neverOverwritesAnotherOwnersSpot,
   neverReturnsAnotherOwnersSpots,
   overwritesASpotSavedTwice,
   readsBackEverySpotField,
@@ -41,4 +42,5 @@ describe('AC1 — SpotRepository contract: PostGIS', () => {
   findsANearDuplicateBelowTenMetersOnly(fresh);
   breaksCreationTiesByIdentifier(fresh);
   overwritesASpotSavedTwice(fresh);
+  neverOverwritesAnotherOwnersSpot(fresh);
 });

@@ -170,3 +170,17 @@ export const overwritesASpotSavedTwice = (fresh: FreshRepository): void => {
     expect(result.map(snapshotOf)).toEqual([snapshotOf(latest)]);
   });
 };
+
+export const neverOverwritesAnotherOwnersSpot = (fresh: FreshRepository): void => {
+  it('AC6 — saving a spot with the id of another owner’s spot leaves that spot unchanged', async () => {
+    // Given
+    const spots = await fresh();
+    const theirs = aSpot({ id: 'same', ownerId: 'owner-b', name: 'Their spot' });
+    await spots.save(theirs);
+    // When
+    await spots.save(aSpot({ id: 'same', ownerId: 'owner-a', name: 'Stolen' }));
+    // Then
+    const result = await spots.findByOwnerInArea('owner-b', WHOLE_WORLD, LIMIT);
+    expect(result.map(snapshotOf)).toEqual([snapshotOf(theirs)]);
+  });
+};

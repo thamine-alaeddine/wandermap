@@ -5,6 +5,7 @@ import {
   findsANearDuplicateBelowTenMetersOnly,
   handlesAnAreaAcrossTheAntimeridian,
   includesTheEdgesOfTheAreaOnly,
+  neverOverwritesAnotherOwnersSpot,
   neverReturnsAnotherOwnersSpots,
   overwritesASpotSavedTwice,
   readsBackEverySpotField,
@@ -22,4 +23,5 @@ describe('AC1 — SpotRepository contract: in memory', () => {
   findsANearDuplicateBelowTenMetersOnly(fresh);
   breaksCreationTiesByIdentifier(fresh);
   overwritesASpotSavedTwice(fresh);
+  neverOverwritesAnotherOwnersSpot(fresh);
 });

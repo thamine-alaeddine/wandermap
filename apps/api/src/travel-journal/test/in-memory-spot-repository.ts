@@ -12,6 +12,8 @@ export class InMemorySpotRepository implements SpotRepository {
 
   async save(spot: Spot): Promise<void> {
     if (this.saveFailure) throw this.saveFailure;
+    const stored = this.spots.get(spot.id);
+    if (stored && stored.ownerId !== spot.ownerId) return;
     this.spots.set(spot.id, spot);
     this.log?.push(`save ${spot.id}`);
   }
