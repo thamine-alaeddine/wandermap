@@ -44,4 +44,13 @@ describe('spot row mapper', () => {
     expect(snapshotOf(restored)).toEqual(snapshotOf(spot));
     expect(restored.recommendation).toBeNull();
   });
+
+  it('maps a row to a spot that has no pending event', () => {
+    // Given
+    const row = toRow(aSpot());
+    // When
+    const restored = fromRow(row);
+    // Then
+    expect(restored.pendingEvents).toEqual([]);
+  });
 });
