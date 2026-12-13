@@ -73,9 +73,22 @@ pnpm lint              # Biome (pnpm lint:fix to fix)
    TDD loop, one test case at a time and one commit per red (`test(…)`),
    green (`feat(…)`) and refactor (`refactor(…)`) step; when the story is
    done, `scripts/finish-story.sh` checks it, pushes and opens the PR →
-   **reviewer** comments (CI). The human requests review fixes with a `/fix`
+   **reviewer** runs pr-triage first (see below), then comments (CI). The human requests review fixes with a `/fix`
    comment on the PR (developer in CI, same loop, same single push).
 3. The human approves and merges. Agents never merge.
+
+## Code review: triage first
+
+Before reviewing any pull request, branch or diff, run the `pr-triage` skill
+(`.claude/skills/pr-triage/SKILL.md`). It scores the change on blast radius, behavioral complexity
+and potential damage (0-5 each), and `pr_triage.py decide` returns the verdict.
+
+- `AGENT_REVIEW`: continue with the normal agent code review.
+- `HUMAN_REVIEW`: do not approve, merge or auto-fix. Post the triage report,
+  with its "where the human reviewer should look" list, and hand off to a human.
+
+Never state a verdict that `decide` did not produce. Never lower a score
+without file:line evidence.
 
 ## Forbidden for all agents
 

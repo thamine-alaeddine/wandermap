@@ -1,0 +1,46 @@
+name: pr-triage
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+permissions:
+  contents: read
+  pull-requests: write
+jobs:
+  triage:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Triage
+        id: triage
+        run: |
+          python3 .claude/skills/pr-triage/scripts/pr_triage.py analyze \
+            --base "origin/${{ github.base_ref }}" --head HEAD \
+            --output triage.json > triage.md
+          echo "verdict=$(jq -r .decision.verdict triage.json)" >> "$GITHUB_OUTPUT"
+      - name: Comment and label
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          VERDICT: ${{ steps.triage.outputs.verdict }}
+        run: |
+          gh pr comment "$PR" --edit-last --body-file triage.md 2>/dev/null \
+            || gh pr comment "$PR" --body-file triage.md
+          wanted=$(jq -r '.decision.scores
+            | "blast:\(.blast_radius)", "complexity:\(.behavioral_complexity)", "damage:\(.potential_damage)"' triage.json)
+          if [ "$VERDICT" = "HUMAN_REVIEW" ]; then
+            wanted=$(printf '%s\nneeds-human-review' "$wanted")
+          fi
+          current=$(gh pr view "$PR" --json labels -q '.labels[].name' \
+            | grep -E '^((blast|complexity|damage):[0-5]|needs-human-review)$' || true)
+          only_in() { comm "$1" <(printf '%s\n' "$2" | sed '/^$/d' | sort -u) <(printf '%s\n' "$3" | sed '/^$/d' | sort -u) | paste -sd, -; }
+          to_add=$(only_in -13 "$current" "$wanted")
+          to_remove=$(only_in -23 "$current" "$wanted")
+          args=()
+          if [ -n "$to_add" ]; then args+=(--add-label "$to_add"); fi
+          if [ -n "$to_remove" ]; then args+=(--remove-label "$to_remove"); fi
+          if [ ${#args[@]} -gt 0 ]; then gh pr edit "$PR" "${args[@]}"; fi
