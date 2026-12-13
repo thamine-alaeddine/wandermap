@@ -8,12 +8,11 @@ const INSERT_SPOT = `
   INSERT INTO spot (id, owner_id, name, location, rating, recommendation, created_at)
   VALUES ($1, $2, $3, ST_SetSRID(ST_MakePoint($5, $4), 4326)::geography, $6, $7, $8)
   ON CONFLICT (id) DO UPDATE SET
-    owner_id = EXCLUDED.owner_id,
     name = EXCLUDED.name,
     location = EXCLUDED.location,
     rating = EXCLUDED.rating,
-    recommendation = EXCLUDED.recommendation,
-    created_at = EXCLUDED.created_at
+    recommendation = EXCLUDED.recommendation
+  WHERE spot.owner_id = EXCLUDED.owner_id
 `;
 
 const SELECT_SPOTS = `
