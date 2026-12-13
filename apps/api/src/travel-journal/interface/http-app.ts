@@ -14,6 +14,9 @@ export const buildTravelJournalHttpApp = ({
   const app = Fastify();
 
   app.post('/me/spots', async (request, reply) => {
+    const header = request.headers.authorization ?? '';
+    const user = header.startsWith('Bearer ') ? await tokens.verify(header.slice(7)) : null;
+    if (!user) return reply.status(401).send({ code: 'UNAUTHORIZED' });
     const body = request.body as Omit<CreateSpotInput, 'ownerId'>;
     if (
       typeof body.name !== 'string' ||
@@ -24,9 +27,6 @@ export const buildTravelJournalHttpApp = ({
     ) {
       return reply.status(400).send({ code: 'INVALID_REQUEST' });
     }
-    const header = request.headers.authorization ?? '';
-    const user = header.startsWith('Bearer ') ? await tokens.verify(header.slice(7)) : null;
-    if (!user) return reply.status(401).send({ code: 'UNAUTHORIZED' });
     const { spotId } = await createSpot.execute({ ...body, ownerId: user.userId });
     return reply.status(201).send({ id: spotId });
   });
