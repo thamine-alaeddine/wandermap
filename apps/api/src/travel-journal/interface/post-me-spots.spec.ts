@@ -397,4 +397,17 @@ describe('POST /me/spots', () => {
     expect(response.json()).toMatchObject({ code: 'UNSUPPORTED_MEDIA_TYPE' });
     expect(spots.all()).toEqual([]);
   });
+
+  it('AC4 — answers 413 PAYLOAD_TOO_LARGE for a body over the size limit', async () => {
+    // Given a signed-in user
+    const { post, spots } = setUp();
+
+    // When she posts a body of more than 1 MiB
+    const response = await post({ body: aBody({ recommendation: 'r'.repeat(1024 * 1024) }) });
+
+    // Then a client error, not a 500
+    expect(response.statusCode).toBe(413);
+    expect(response.json()).toMatchObject({ code: 'PAYLOAD_TOO_LARGE' });
+    expect(spots.all()).toEqual([]);
+  });
 });
