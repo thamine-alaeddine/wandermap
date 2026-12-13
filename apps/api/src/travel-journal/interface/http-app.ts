@@ -13,6 +13,11 @@ export const buildTravelJournalHttpApp = ({
 }: TravelJournalHttpDependencies) => {
   const app = Fastify();
 
+  app.setErrorHandler((error, _request, reply) => {
+    if (error.statusCode === 400) return reply.status(400).send({ code: 'INVALID_REQUEST' });
+    throw error;
+  });
+
   app.post('/me/spots', async (request, reply) => {
     const header = request.headers.authorization ?? '';
     const user = header.startsWith('Bearer ') ? await tokens.verify(header.slice(7)) : null;
