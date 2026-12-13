@@ -1,0 +1,133 @@
+import { afterEach, describe, expect, it } from 'vitest';
+import { FixedClock } from '../../shared-kernel/test/fixed-clock.js';
+import { InMemoryTokenVerifier } from '../../shared-kernel/test/in-memory-token-verifier.js';
+import { SequentialIdGenerator } from '../../shared-kernel/test/sequential-id-generator.js';
+import { CreateSpot } from '../application/create-spot.js';
+import { InMemorySpotRepository } from '../test/in-memory-spot-repository.js';
+import { RecordingEventPublisher } from '../test/recording-event-publisher.js';
+import { buildTravelJournalHttpApp } from './http-app.js';
+
+const NOW = new Date('2026-11-02T07:45:12.345Z');
+
+const ALICE_TOKEN = 'token-alice';
+const BOB_TOKEN = 'token-bob';
+const ALICE = 'user-alice';
+const BOB = 'user-bob';
+
+const apps: { close(): Promise<unknown> }[] = [];
+
+afterEach(async () => {
+  await Promise.all(apps.splice(0).map((app) => app.close()));
+});
+
+const setUp = () => {
+  const spots = new InMemorySpotRepository();
+  const events = new RecordingEventPublisher();
+  const tokens = new InMemoryTokenVerifier({ [ALICE_TOKEN]: ALICE, [BOB_TOKEN]: BOB });
+  const createSpot = new CreateSpot({
+    spots,
+    events,
+    ids: new SequentialIdGenerator('spot'),
+    clock: new FixedClock(NOW),
+  });
+  const app = buildTravelJournalHttpApp({ createSpot, tokens });
+  apps.push(app);
+
+  type InjectOptions = {
+    body?: unknown;
+    rawBody?: string;
+    authorization?: string | null;
+  };
+
+  /** `POST /me/spots` as Alice by default; `authorization: null` sends no header at all. */
+  const post = (options: InjectOptions = {}) => {
+    const { authorization = `Bearer ${ALICE_TOKEN}` } = options;
+    const headers: Record<string, string> = {};
+    if (authorization !== null) headers.authorization = authorization;
+    if (options.rawBody !== undefined) headers['content-type'] = 'application/json';
+    const payload =
+      options.rawBody !== undefined
+        ? options.rawBody
+        : 'body' in options
+          ? (options.body as object)
+          : undefined;
+    return app.inject({
+      method: 'POST',
+      url: '/me/spots',
+      headers,
+      ...(payload === undefined ? {} : { payload }),
+    });
+  };
+
+  return { app, post, spots, events, tokens };
+};
+
+/** Valid request body on the fictional point (0, 0); override only what the test is about. */
+const aBody = (overrides: Record<string, unknown> = {}): Record<string, unknown> => ({
+  name: 'Café Flore',
+  latitude: 0,
+  longitude: 0,
+  rating: 4,
+  ...overrides,
+});
+
+describe('POST /me/spots', () => {
+  it('AC1 — creates the spot, answers 201 with its id and publishes SpotCreated', async () => {
+    // Given a signed-in user
+    const { post, spots, events } = setUp();
+
+    // When she posts a spot with every field
+    const response = await post({
+      body: aBody({
+        name: 'Le Dôme',
+        latitude: 12.5,
+        longitude: -45.25,
+        rating: 5,
+        recommendation: 'Go at sunset.',
+      }),
+    });
+
+    // Then 201 with the id, and the spot is saved as sent
+    expect(response.statusCode).toBe(201);
+    expect(response.headers['content-type']).toMatch(/^application\/json/);
+    expect(response.json()).toEqual({ id: 'spot-1' });
+    const [spot] = spots.all();
+    expect(spots.all()).toHaveLength(1);
+    expect(spot?.id).toBe('spot-1');
+    expect(spot?.name.value).toBe('Le Dôme');
+    expect(spot?.location.latitude).toBe(12.5);
+    expect(spot?.location.longitude).toBe(-45.25);
+    expect(spot?.rating.value).toBe(5);
+    expect(spot?.recommendation?.value).toBe('Go at sunset.');
+    expect(spot?.createdAt).toEqual(NOW);
+    expect(events.published).toHaveLength(1);
+    expect(events.published[0]?.spotId).toBe('spot-1');
+
+    // When she posts a second spot without recommendation
+    const second = await post({ body: aBody() });
+
+    // Then it gets a new id and no recommendation
+    expect(second.statusCode).toBe(201);
+    expect(second.json()).toEqual({ id: 'spot-2' });
+    expect(spots.all()[1]?.recommendation).toBeNull();
+
+    // When she posts values at the limits
+    const limits: Record<string, unknown>[] = [
+      { latitude: 90 },
+      { latitude: -90 },
+      { longitude: 180 },
+      { longitude: -180 },
+      { rating: 1 },
+      { rating: 5 },
+      { name: 'n'.repeat(80) },
+      { recommendation: 'r'.repeat(1000) },
+    ];
+    for (const [index, limit] of limits.entries()) {
+      const limitResponse = await post({ body: aBody({ name: `Limit ${index}`, ...limit }) });
+
+      // Then each one is accepted
+      expect(limitResponse.statusCode).toBe(201);
+    }
+    expect(spots.all()).toHaveLength(2 + limits.length);
+  });
+});
