@@ -216,4 +216,16 @@ describe('POST /me/spots', () => {
     expect(spots.all()).toEqual([]);
     expect(events.published).toEqual([]);
   });
+
+  it('AC3 — checks the token before the body: no token and an invalid body give 401', async () => {
+    // Given a request with no token and an invalid body
+    const { post } = setUp();
+
+    // When it is posted
+    const response = await post({ authorization: null, body: { name: 42 } });
+
+    // Then 401 UNAUTHORIZED, not 400
+    expect(response.statusCode).toBe(401);
+    expect(response.json()).toMatchObject({ code: 'UNAUTHORIZED' });
+  });
 });
