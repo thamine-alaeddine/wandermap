@@ -2,6 +2,7 @@ import Fastify, { type FastifyError } from 'fastify';
 import type { TokenVerifier } from '../../shared-kernel/authenticated-user.js';
 import { DomainError } from '../../shared-kernel/domain-error.js';
 import type { CreateSpot, CreateSpotInput } from '../application/create-spot.js';
+import { DuplicateSpotError } from '../domain/duplicate-spot-error.js';
 
 export interface TravelJournalHttpDependencies {
   readonly createSpot: CreateSpot;
@@ -37,7 +38,10 @@ export const buildTravelJournalHttpApp = ({
       const { spotId } = await createSpot.execute({ ...body, ownerId: user.userId });
       return reply.status(201).send({ id: spotId });
     } catch (error) {
-      if (error instanceof DomainError) return reply.status(400).send({ code: error.code });
+      if (error instanceof DomainError) {
+        const status = error instanceof DuplicateSpotError ? 409 : 400;
+        return reply.status(status).send({ code: error.code });
+      }
       throw error;
     }
   });
