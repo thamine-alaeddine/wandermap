@@ -1,6 +1,6 @@
 import type pg from 'pg';
 import type { BoundingBox } from '../domain/bounding-box.js';
-import type { Spot } from '../domain/spot.js';
+import { NEAR_DUPLICATE_DISTANCE_M, type Spot } from '../domain/spot.js';
 import type { SpotRepository } from '../domain/spot-repository.js';
 import { fromRow, type SpotRow, toRow } from './spot-row-mapper.js';
 
@@ -14,6 +14,9 @@ const SELECT_SPOTS = `
          ST_X(location::geometry) AS longitude, rating, recommendation, created_at
   FROM spot
 `;
+
+/** The database only narrows the candidates: PostGIS uses a spheroid, the domain a sphere. */
+const CANDIDATE_RADIUS_M = NEAR_DUPLICATE_DISTANCE_M + 1;
 
 export class PostgisSpotRepository implements SpotRepository {
   constructor(private readonly pool: pg.Pool) {}
@@ -47,7 +50,13 @@ export class PostgisSpotRepository implements SpotRepository {
     return rows.map(fromRow);
   }
 
-  async findNearDuplicateOf(_spot: Spot): Promise<Spot | null> {
-    return null;
+  async findNearDuplicateOf(spot: Spot): Promise<Spot | null> {
+    const { rows } = await this.pool.query<SpotRow>(
+      `${SELECT_SPOTS}
+       WHERE owner_id = $1
+         AND ST_DWithin(location, ST_SetSRID(ST_MakePoint($3, $2), 4326)::geography, $4)`,
+      [spot.ownerId, spot.location.latitude, spot.location.longitude, CANDIDATE_RADIUS_M],
+    );
+    return rows.map(fromRow).find((stored) => stored.isNearDuplicateOf(spot)) ?? null;
   }
 }
