@@ -1,4 +1,4 @@
-import Fastify, { type FastifyError } from 'fastify';
+import Fastify, { type FastifyBaseLogger, type FastifyError } from 'fastify';
 import type { AuthenticatedUser, TokenVerifier } from '../../shared-kernel/authenticated-user.js';
 import { DomainError } from '../../shared-kernel/domain-error.js';
 import type { CreateSpot, CreateSpotInput } from '../application/create-spot.js';
@@ -13,15 +13,17 @@ declare module 'fastify' {
 export interface TravelJournalHttpDependencies {
   readonly createSpot: CreateSpot;
   readonly tokens: TokenVerifier;
+  readonly logger?: FastifyBaseLogger;
 }
 
 export const buildTravelJournalHttpApp = ({
   createSpot,
   tokens,
+  logger,
 }: TravelJournalHttpDependencies) => {
-  const app = Fastify();
+  const app = Fastify(logger ? { loggerInstance: logger } : {});
 
-  app.setErrorHandler((error: FastifyError, _request, reply) => {
+  app.setErrorHandler((error: FastifyError, request, reply) => {
     if (error.statusCode === 400) return reply.status(400).send({ code: 'INVALID_REQUEST' });
     if (error.statusCode === 415) {
       return reply.status(415).send({ code: 'UNSUPPORTED_MEDIA_TYPE' });
@@ -29,6 +31,7 @@ export const buildTravelJournalHttpApp = ({
     if (error.statusCode === 413) {
       return reply.status(413).send({ code: 'PAYLOAD_TOO_LARGE' });
     }
+    request.log.error(error);
     return reply.status(500).send({ code: 'INTERNAL_ERROR' });
   });
 
