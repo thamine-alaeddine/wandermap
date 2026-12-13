@@ -3,6 +3,7 @@ import { FixedClock } from '../../shared-kernel/test/fixed-clock.js';
 import { InMemoryTokenVerifier } from '../../shared-kernel/test/in-memory-token-verifier.js';
 import { SequentialIdGenerator } from '../../shared-kernel/test/sequential-id-generator.js';
 import { CreateSpot } from '../application/create-spot.js';
+import { aSpot, ORIGIN } from '../domain/test/spot-fixtures.js';
 import { InMemorySpotRepository } from '../test/in-memory-spot-repository.js';
 import { RecordingEventPublisher } from '../test/recording-event-publisher.js';
 import { buildTravelJournalHttpApp } from './http-app.js';
@@ -227,5 +228,18 @@ describe('POST /me/spots', () => {
     // Then 401 UNAUTHORIZED, not 400
     expect(response.statusCode).toBe(401);
     expect(response.json()).toMatchObject({ code: 'UNAUTHORIZED' });
+  });
+
+  it('AC4 — answers 400 INVALID_REQUEST when there is no body at all', async () => {
+    // Given a signed-in user
+    const { post, spots } = setUp();
+
+    // When she posts without body
+    const response = await post();
+
+    // Then 400 INVALID_REQUEST
+    expect(response.statusCode).toBe(400);
+    expect(response.json()).toMatchObject({ code: 'INVALID_REQUEST' });
+    expect(spots.all()).toEqual([]);
   });
 });
