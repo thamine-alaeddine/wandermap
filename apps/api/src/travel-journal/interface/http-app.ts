@@ -75,7 +75,8 @@ export const buildTravelJournalHttpApp = ({
     const { bbox } = request.query as { bbox?: string };
     if (typeof bbox !== 'string') return reply.status(400).send({ code: 'INVALID_REQUEST' });
     const values = bbox.split(',').map(Number);
-    if (values.length !== 4) return reply.status(400).send({ code: 'INVALID_REQUEST' });
+    if (values.length !== 4 || !values.every(Number.isFinite))
+      return reply.status(400).send({ code: 'INVALID_REQUEST' });
     const [south, west, north, east] = values as [number, number, number, number];
     const spots = await listMySpotsInArea.execute({
       ownerId: request.user.userId,
