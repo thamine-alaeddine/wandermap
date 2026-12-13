@@ -71,8 +71,9 @@ export const buildTravelJournalHttpApp = ({
     }
   });
 
-  app.get('/me/spots', async (request) => {
-    const { bbox } = request.query as { bbox: string };
+  app.get('/me/spots', async (request, reply) => {
+    const { bbox } = request.query as { bbox?: string };
+    if (typeof bbox !== 'string') return reply.status(400).send({ code: 'INVALID_REQUEST' });
     const [south, west, north, east] = bbox.split(',').map(Number) as [
       number,
       number,
