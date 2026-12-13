@@ -1,8 +1,14 @@
 import Fastify, { type FastifyError } from 'fastify';
-import type { TokenVerifier } from '../../shared-kernel/authenticated-user.js';
+import type { AuthenticatedUser, TokenVerifier } from '../../shared-kernel/authenticated-user.js';
 import { DomainError } from '../../shared-kernel/domain-error.js';
 import type { CreateSpot, CreateSpotInput } from '../application/create-spot.js';
 import { DuplicateSpotError } from '../domain/duplicate-spot-error.js';
+
+declare module 'fastify' {
+  interface FastifyRequest {
+    user: AuthenticatedUser;
+  }
+}
 
 export interface TravelJournalHttpDependencies {
   readonly createSpot: CreateSpot;
@@ -20,10 +26,17 @@ export const buildTravelJournalHttpApp = ({
     return reply.status(500).send({ code: 'INTERNAL_ERROR' });
   });
 
-  app.post('/me/spots', async (request, reply) => {
+  app.decorateRequest('user');
+
+  app.addHook('onRequest', async (request, reply) => {
     const header = request.headers.authorization ?? '';
     const user = header.startsWith('Bearer ') ? await tokens.verify(header.slice(7)) : null;
     if (!user) return reply.status(401).send({ code: 'UNAUTHORIZED' });
+    request.user = user;
+  });
+
+  app.post('/me/spots', async (request, reply) => {
+    const { user } = request;
     const body = (request.body ?? {}) as Omit<CreateSpotInput, 'ownerId'>;
     if (
       typeof body.name !== 'string' ||
