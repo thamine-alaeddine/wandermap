@@ -1,4 +1,6 @@
-import type { Spot } from '../domain/spot.js';
+import { Location } from '../domain/location.js';
+import { Rating } from '../domain/rating.js';
+import { Spot } from '../domain/spot.js';
 
 export interface SpotRow {
   id: string;
@@ -21,3 +23,14 @@ export const toRow = (spot: Spot): SpotRow => ({
   recommendation: spot.recommendation?.value ?? null,
   created_at: spot.createdAt,
 });
+
+export const fromRow = (row: SpotRow): Spot =>
+  Spot.create({
+    id: row.id,
+    ownerId: row.owner_id,
+    name: row.name,
+    location: Location.create(row.latitude, row.longitude),
+    rating: Rating.create(row.rating),
+    recommendation: row.recommendation ?? undefined,
+    createdAt: row.created_at,
+  });
