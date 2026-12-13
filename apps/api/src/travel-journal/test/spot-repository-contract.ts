@@ -69,3 +69,27 @@ export const neverReturnsAnotherOwnersSpots = (fresh: FreshRepository): void => 
     expect(theirs.map((spot) => spot.id)).toEqual(['theirs']);
   });
 };
+
+const AREA = BoundingBox.create({ south: -10, west: -30, north: 20, east: 40 });
+
+export const includesTheEdgesOfTheAreaOnly = (fresh: FreshRepository): void => {
+  it('AC1 — includes spots on the edges of the area and excludes spots just outside', async () => {
+    // Given
+    const spots = await fresh();
+    await spots.save(aSpot({ id: 'inside', location: Location.create(5, 5) }));
+    await spots.save(aSpot({ id: 'north-east-corner', location: Location.create(20, 40) }));
+    await spots.save(aSpot({ id: 'south-west-corner', location: Location.create(-10, -30) }));
+    await spots.save(aSpot({ id: 'past-north', location: Location.create(20.000001, 5) }));
+    await spots.save(aSpot({ id: 'past-south', location: Location.create(-10.000001, 5) }));
+    await spots.save(aSpot({ id: 'past-east', location: Location.create(5, 40.000001) }));
+    await spots.save(aSpot({ id: 'past-west', location: Location.create(5, -30.000001) }));
+    // When
+    const result = await spots.findByOwnerInArea('owner-a', AREA, LIMIT);
+    // Then
+    expect(result.map((spot) => spot.id).sort()).toEqual([
+      'inside',
+      'north-east-corner',
+      'south-west-corner',
+    ]);
+  });
+};
