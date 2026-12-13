@@ -17,7 +17,7 @@ export const buildTravelJournalHttpApp = ({
 
   app.setErrorHandler((error: FastifyError, _request, reply) => {
     if (error.statusCode === 400) return reply.status(400).send({ code: 'INVALID_REQUEST' });
-    throw error;
+    return reply.status(500).send({ code: 'INTERNAL_ERROR' });
   });
 
   app.post('/me/spots', async (request, reply) => {
