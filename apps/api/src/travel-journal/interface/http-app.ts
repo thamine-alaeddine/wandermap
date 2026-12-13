@@ -1,0 +1,72 @@
+import Fastify, { type FastifyBaseLogger, type FastifyError } from 'fastify';
+import type { AuthenticatedUser, TokenVerifier } from '../../shared-kernel/authenticated-user.js';
+import { DomainError } from '../../shared-kernel/domain-error.js';
+import type { CreateSpot, CreateSpotInput } from '../application/create-spot.js';
+import { DuplicateSpotError } from '../domain/duplicate-spot-error.js';
+
+declare module 'fastify' {
+  interface FastifyRequest {
+    user: AuthenticatedUser;
+  }
+}
+
+export interface TravelJournalHttpDependencies {
+  readonly createSpot: CreateSpot;
+  readonly tokens: TokenVerifier;
+  readonly logger?: FastifyBaseLogger;
+}
+
+export const buildTravelJournalHttpApp = ({
+  createSpot,
+  tokens,
+  logger,
+}: TravelJournalHttpDependencies) => {
+  const app = Fastify(logger ? { loggerInstance: logger } : {});
+
+  app.setErrorHandler((error: FastifyError, request, reply) => {
+    if (error.statusCode === 400) return reply.status(400).send({ code: 'INVALID_REQUEST' });
+    if (error.statusCode === 415) {
+      return reply.status(415).send({ code: 'UNSUPPORTED_MEDIA_TYPE' });
+    }
+    if (error.statusCode === 413) {
+      return reply.status(413).send({ code: 'PAYLOAD_TOO_LARGE' });
+    }
+    request.log.error(error);
+    return reply.status(500).send({ code: 'INTERNAL_ERROR' });
+  });
+
+  app.decorateRequest('user');
+
+  app.addHook('onRequest', async (request, reply) => {
+    const header = request.headers.authorization ?? '';
+    const user = header.startsWith('Bearer ') ? await tokens.verify(header.slice(7)) : null;
+    if (!user) return reply.status(401).send({ code: 'UNAUTHORIZED' });
+    request.user = user;
+  });
+
+  app.post('/me/spots', async (request, reply) => {
+    const { user } = request;
+    const body = (request.body ?? {}) as Omit<CreateSpotInput, 'ownerId'>;
+    if (
+      typeof body.name !== 'string' ||
+      typeof body.latitude !== 'number' ||
+      typeof body.longitude !== 'number' ||
+      typeof body.rating !== 'number' ||
+      (body.recommendation !== undefined && typeof body.recommendation !== 'string')
+    ) {
+      return reply.status(400).send({ code: 'INVALID_REQUEST' });
+    }
+    try {
+      const { spotId } = await createSpot.execute({ ...body, ownerId: user.userId });
+      return reply.status(201).send({ id: spotId });
+    } catch (error) {
+      if (error instanceof DomainError) {
+        const status = error instanceof DuplicateSpotError ? 409 : 400;
+        return reply.status(status).send({ code: error.code });
+      }
+      throw error;
+    }
+  });
+
+  return app;
+};
