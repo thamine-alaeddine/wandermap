@@ -114,4 +114,14 @@ describe('GET /me/spots', () => {
     expect(response.statusCode).toBe(400);
     expect(response.json()).toEqual({ code: 'INVALID_REQUEST' });
   });
+
+  it('AC4 — rejects an empty bbox value with INVALID_REQUEST', async () => {
+    // Given
+    const { get } = setUp();
+    // When
+    const response = await get('bbox=-10,,20,40');
+    // Then
+    expect(response.statusCode).toBe(400);
+    expect(response.json()).toEqual({ code: 'INVALID_REQUEST' });
+  });
 });
