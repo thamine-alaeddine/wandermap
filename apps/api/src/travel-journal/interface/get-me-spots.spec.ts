@@ -84,4 +84,14 @@ describe('GET /me/spots', () => {
       },
     ]);
   });
+
+  it('AC4 — rejects a missing bbox with INVALID_REQUEST', async () => {
+    // Given
+    const { get } = setUp();
+    // When
+    const response = await get(null);
+    // Then
+    expect(response.statusCode).toBe(400);
+    expect(response.json()).toEqual({ code: 'INVALID_REQUEST' });
+  });
 });
