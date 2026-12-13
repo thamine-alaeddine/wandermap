@@ -379,4 +379,22 @@ describe('POST /me/spots', () => {
     expect(xml.statusCode).toBe(401);
     expect(xml.json()).toMatchObject({ code: 'UNAUTHORIZED' });
   });
+
+  it('AC4 — answers 415 UNSUPPORTED_MEDIA_TYPE for a body that is not JSON', async () => {
+    // Given a signed-in user
+    const { app, spots } = setUp();
+
+    // When she posts XML
+    const response = await app.inject({
+      method: 'POST',
+      url: '/me/spots',
+      headers: { authorization: `Bearer ${ALICE_TOKEN}`, 'content-type': 'application/xml' },
+      payload: '<spot/>',
+    });
+
+    // Then a client error, not a 500
+    expect(response.statusCode).toBe(415);
+    expect(response.json()).toMatchObject({ code: 'UNSUPPORTED_MEDIA_TYPE' });
+    expect(spots.all()).toEqual([]);
+  });
 });
