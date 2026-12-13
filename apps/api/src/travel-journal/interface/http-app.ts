@@ -17,7 +17,7 @@ export const buildTravelJournalHttpApp = ({
     const header = request.headers.authorization ?? '';
     const user = header.startsWith('Bearer ') ? await tokens.verify(header.slice(7)) : null;
     if (!user) return reply.status(401).send({ code: 'UNAUTHORIZED' });
-    const body = request.body as Omit<CreateSpotInput, 'ownerId'>;
+    const body = (request.body ?? {}) as Omit<CreateSpotInput, 'ownerId'>;
     if (
       typeof body.name !== 'string' ||
       typeof body.latitude !== 'number' ||
