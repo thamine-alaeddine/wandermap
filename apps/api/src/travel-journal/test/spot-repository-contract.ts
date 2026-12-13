@@ -4,13 +4,16 @@ import { Location } from '../domain/location.js';
 import { Rating } from '../domain/rating.js';
 import { Spot } from '../domain/spot.js';
 import type { SpotRepository } from '../domain/spot-repository.js';
-import { aSpot } from '../domain/test/spot-fixtures.js';
+import { aSpot, CREATED_AT } from '../domain/test/spot-fixtures.js';
 import { snapshotOf } from './spot-snapshot.js';
 
 export type FreshRepository = () => Promise<SpotRepository>;
 
 export const WHOLE_WORLD = BoundingBox.create({ south: -90, west: -180, north: 90, east: 180 });
 export const LIMIT = 500;
+
+const minutesAfterCreatedAt = (minutes: number): Date =>
+  new Date(CREATED_AT.getTime() + minutes * 60_000);
 
 /** Each function registers one case every `SpotRepository` adapter must honor; `fresh` is called once per case. */
 
@@ -32,5 +35,22 @@ export const readsBackEverySpotField = (fresh: FreshRepository): void => {
     // Then
     expect(result[0]).toBeInstanceOf(Spot);
     expect(result.map(snapshotOf)).toEqual([snapshotOf(saved)]);
+  });
+};
+
+export const returnsTheNewestSpotsFirstUpToTheLimit = (fresh: FreshRepository): void => {
+  it('AC5 — with 501 matching spots, returns the 500 newest, newest first', async () => {
+    // Given 501 spots created one minute apart, saved in a scrambled order
+    const spots = await fresh();
+    const minutes = Array.from({ length: 501 }, (_, i) => (i * 7) % 501);
+    for (const minute of minutes) {
+      await spots.save(aSpot({ id: `m${minute}`, createdAt: minutesAfterCreatedAt(minute) }));
+    }
+    // When
+    const result = await spots.findByOwnerInArea('owner-a', WHOLE_WORLD, LIMIT);
+    // Then
+    expect(result.map((spot) => spot.id)).toEqual(
+      Array.from({ length: 500 }, (_, i) => `m${500 - i}`),
+    );
   });
 };

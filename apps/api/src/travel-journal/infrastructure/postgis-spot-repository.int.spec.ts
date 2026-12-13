@@ -1,7 +1,10 @@
 import type pg from 'pg';
 import { afterAll, beforeAll, describe } from 'vitest';
 import { type PostgisTestServer, startPostgisTestServer } from '../test/postgis-test-server.js';
-import { readsBackEverySpotField } from '../test/spot-repository-contract.js';
+import {
+  readsBackEverySpotField,
+  returnsTheNewestSpotsFirstUpToTheLimit,
+} from '../test/spot-repository-contract.js';
 import { migrate } from './migrate.js';
 import { PostgisSpotRepository } from './postgis-spot-repository.js';
 
@@ -25,4 +28,5 @@ describe('AC1 — SpotRepository contract: PostGIS', () => {
   };
 
   readsBackEverySpotField(fresh);
+  returnsTheNewestSpotsFirstUpToTheLimit(fresh);
 });
