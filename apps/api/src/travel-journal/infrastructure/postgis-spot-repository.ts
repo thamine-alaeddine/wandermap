@@ -32,10 +32,14 @@ export class PostgisSpotRepository implements SpotRepository {
     ]);
   }
 
-  async findByOwnerInArea(ownerId: string, _area: BoundingBox, limit: number): Promise<Spot[]> {
+  async findByOwnerInArea(ownerId: string, area: BoundingBox, limit: number): Promise<Spot[]> {
     const { rows } = await this.pool.query<SpotRow>(
-      `${SELECT_SPOTS} WHERE owner_id = $1 ORDER BY created_at DESC LIMIT $2`,
-      [ownerId, limit],
+      `${SELECT_SPOTS}
+       WHERE owner_id = $1
+         AND ST_Y(location::geometry) BETWEEN $3 AND $4
+         AND ST_X(location::geometry) BETWEEN $5 AND $6
+       ORDER BY created_at DESC LIMIT $2`,
+      [ownerId, limit, area.south, area.north, area.west, area.east],
     );
     return rows.map(fromRow);
   }
