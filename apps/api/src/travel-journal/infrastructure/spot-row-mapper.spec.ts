@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { Location } from '../domain/location.js';
 import { Rating } from '../domain/rating.js';
 import { aSpot } from '../domain/test/spot-fixtures.js';
-import { toRow } from './spot-row-mapper.js';
+import { snapshotOf } from '../test/spot-snapshot.js';
+import { fromRow, toRow } from './spot-row-mapper.js';
 
 describe('spot row mapper', () => {
   it('maps a spot to the columns of the spot table', () => {
@@ -29,5 +30,18 @@ describe('spot row mapper', () => {
       recommendation: 'Ask for the salted butter caramel.',
       created_at: new Date('2026-06-15T10:30:00.123Z'),
     });
+  });
+
+  it('maps a row back to an equal spot, an absent recommendation staying absent', () => {
+    // Given
+    const spot = aSpot({
+      location: Location.create(-33.8765432109876, 151.2345678901234),
+      createdAt: new Date('2026-06-15T10:30:00.456Z'),
+    });
+    // When
+    const restored = fromRow(toRow(spot));
+    // Then
+    expect(snapshotOf(restored)).toEqual(snapshotOf(spot));
+    expect(restored.recommendation).toBeNull();
   });
 });
