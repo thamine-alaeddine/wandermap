@@ -32,10 +32,26 @@ export class Spot {
   ) {}
 
   static create(props: CreateSpotProps): Spot {
+    const spot = Spot.build(props);
+    spot.events.push({
+      type: 'SpotCreated',
+      spotId: spot.id,
+      ownerId: spot.ownerId,
+      occurredAt: spot.createdAt,
+    });
+    return spot;
+  }
+
+  /** Rebuilds a spot that already exists in storage: its creation event was published long ago. */
+  static reconstitute(props: CreateSpotProps): Spot {
+    return Spot.build(props);
+  }
+
+  private static build(props: CreateSpotProps): Spot {
     const recommendation = props.recommendation?.trim()
       ? Recommendation.create(props.recommendation)
       : null;
-    const spot = new Spot(
+    return new Spot(
       props.id,
       props.ownerId,
       SpotName.create(props.name),
@@ -44,13 +60,6 @@ export class Spot {
       recommendation,
       props.createdAt.getTime(),
     );
-    spot.events.push({
-      type: 'SpotCreated',
-      spotId: spot.id,
-      ownerId: spot.ownerId,
-      occurredAt: spot.createdAt,
-    });
-    return spot;
   }
 
   /** A fresh copy on every read, so callers cannot mutate the spot. */

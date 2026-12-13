@@ -190,4 +190,27 @@ describe('Spot', () => {
       expect(a.isNearDuplicateOf(b)).toBe(false);
     });
   });
+
+  describe('reconstitution', () => {
+    it('AC2 — a spot rebuilt from storage keeps its values and has no pending event', () => {
+      // Given
+      const props = {
+        id: 'spot-42',
+        ownerId: 'owner-7',
+        name: 'Le Dôme',
+        location: Location.create(12.5, -45.25),
+        rating: Rating.create(5),
+        recommendation: 'Go at sunset.',
+        createdAt: new Date('2026-03-01T08:00:00.000Z'),
+      };
+      // When
+      const spot = Spot.reconstitute(props);
+      // Then
+      expect(spot.id).toBe('spot-42');
+      expect(spot.name.value).toBe('Le Dôme');
+      expect(spot.recommendation?.value).toBe('Go at sunset.');
+      expect(spot.createdAt).toEqual(props.createdAt);
+      expect(spot.pendingEvents).toEqual([]);
+    });
+  });
 });
