@@ -242,4 +242,17 @@ describe('POST /me/spots', () => {
     expect(response.json()).toMatchObject({ code: 'INVALID_REQUEST' });
     expect(spots.all()).toEqual([]);
   });
+
+  it('AC4 — answers 400 INVALID_REQUEST for malformed JSON', async () => {
+    // Given a signed-in user
+    const { post, spots } = setUp();
+
+    // When she posts a truncated JSON document
+    const response = await post({ rawBody: '{"name": "Café Flore", "latitude": ' });
+
+    // Then 400 INVALID_REQUEST
+    expect(response.statusCode).toBe(400);
+    expect(response.json()).toMatchObject({ code: 'INVALID_REQUEST' });
+    expect(spots.all()).toEqual([]);
+  });
 });
