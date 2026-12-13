@@ -318,4 +318,41 @@ describe('POST /me/spots', () => {
     expect(other.statusCode).toBe(201);
     expect(spots.all().map((spot) => spot.ownerId)).toEqual([ALICE, BOB]);
   });
+
+  it('AC7 — answers 500 without stack trace nor coordinates on an unexpected error', async () => {
+    // Given fictional coordinates easy to find in a response body
+    const latitude = 12.345678;
+    const longitude = -98.765432;
+    const expectNoLeak = (payload: string, internalMessage: string): void => {
+      expect(payload).not.toContain('12.345678');
+      expect(payload).not.toContain('98.765432');
+      expect(payload).not.toContain(internalMessage);
+      expect(payload).not.toMatch(/stack/i);
+      expect(payload).not.toMatch(/\bat \S+ \(|\.ts:\d+|node_modules/);
+    };
+
+    // When the repository fails
+    const failingRepository = setUp();
+    const repositoryMessage = `insert failed for spot at ${latitude},${longitude}`;
+    failingRepository.spots.failSavesWith(new Error(repositoryMessage));
+    const repositoryResponse = await failingRepository.post({
+      body: aBody({ latitude, longitude }),
+    });
+
+    // Then 500 and nothing leaks
+    expect(repositoryResponse.statusCode).toBe(500);
+    expectNoLeak(repositoryResponse.payload, repositoryMessage);
+    expect(failingRepository.events.published).toEqual([]);
+
+    // When the token verifier fails
+    const failingVerifier = setUp();
+    const verifierMessage = 'identity provider unreachable';
+    failingVerifier.tokens.failVerificationsWith(new Error(verifierMessage));
+    const verifierResponse = await failingVerifier.post({ body: aBody({ latitude, longitude }) });
+
+    // Then 500, not 401, and nothing leaks
+    expect(verifierResponse.statusCode).toBe(500);
+    expectNoLeak(verifierResponse.payload, verifierMessage);
+    expect(failingVerifier.spots.all()).toEqual([]);
+  });
 });
