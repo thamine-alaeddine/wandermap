@@ -3,7 +3,6 @@ import { FixedClock } from '../../shared-kernel/test/fixed-clock.js';
 import { InMemoryTokenVerifier } from '../../shared-kernel/test/in-memory-token-verifier.js';
 import { SequentialIdGenerator } from '../../shared-kernel/test/sequential-id-generator.js';
 import { CreateSpot } from '../application/create-spot.js';
-import { aSpot, ORIGIN } from '../domain/test/spot-fixtures.js';
 import { InMemorySpotRepository } from '../test/in-memory-spot-repository.js';
 import { RecordingEventPublisher } from '../test/recording-event-publisher.js';
 import { buildTravelJournalHttpApp } from './http-app.js';
@@ -254,5 +253,38 @@ describe('POST /me/spots', () => {
     expect(response.statusCode).toBe(400);
     expect(response.json()).toMatchObject({ code: 'INVALID_REQUEST' });
     expect(spots.all()).toEqual([]);
+  });
+
+  it('AC5 — answers 400 with the domain error code for a business rule violation', async () => {
+    // Given a signed-in user and bodies that break a domain rule
+    const { post, spots, events } = setUp();
+    const cases: [string, Record<string, unknown>, string][] = [
+      ['an empty name', { name: '' }, 'INVALID_SPOT_NAME'],
+      ['a whitespace-only name', { name: '   ' }, 'INVALID_SPOT_NAME'],
+      ['an 81-character name', { name: 'n'.repeat(81) }, 'INVALID_SPOT_NAME'],
+      ['a rating of 0', { rating: 0 }, 'INVALID_RATING'],
+      ['a rating of 6', { rating: 6 }, 'INVALID_RATING'],
+      ['a rating of 4.5', { rating: 4.5 }, 'INVALID_RATING'],
+      ['a latitude of 90.000001', { latitude: 90.000001 }, 'INVALID_LOCATION'],
+      ['a latitude of -90.000001', { latitude: -90.000001 }, 'INVALID_LOCATION'],
+      ['a longitude of 180.000001', { longitude: 180.000001 }, 'INVALID_LOCATION'],
+      ['a longitude of -180.000001', { longitude: -180.000001 }, 'INVALID_LOCATION'],
+      [
+        'a 1001-character recommendation',
+        { recommendation: 'r'.repeat(1001) },
+        'INVALID_RECOMMENDATION',
+      ],
+    ];
+
+    for (const [label, overrides, code] of cases) {
+      // When the body is posted
+      const response = await post({ body: aBody(overrides) });
+
+      // Then 400 with the domain error code
+      expect(response.statusCode, label).toBe(400);
+      expect(response.json(), label).toMatchObject({ code });
+    }
+    expect(spots.all()).toEqual([]);
+    expect(events.published).toEqual([]);
   });
 });
