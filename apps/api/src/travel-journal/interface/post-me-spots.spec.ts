@@ -130,4 +130,27 @@ describe('POST /me/spots', () => {
     }
     expect(spots.all()).toHaveLength(2 + limits.length);
   });
+
+  it("AC2 — ignores an ownerId in the body: the spot belongs to the token's user", async () => {
+    // Given two signed-in users
+    const { post, spots, events } = setUp();
+
+    // When Alice posts a spot naming Bob as owner
+    const alice = await post({
+      authorization: `Bearer ${ALICE_TOKEN}`,
+      body: aBody({ name: 'Le Dôme', ownerId: BOB }),
+    });
+
+    // And Bob posts a spot naming Alice as owner
+    const bob = await post({
+      authorization: `Bearer ${BOB_TOKEN}`,
+      body: aBody({ name: 'La Rotonde', ownerId: ALICE }),
+    });
+
+    // Then each spot belongs to the user of the token
+    expect(alice.statusCode).toBe(201);
+    expect(bob.statusCode).toBe(201);
+    expect(spots.all().map((spot) => spot.ownerId)).toEqual([ALICE, BOB]);
+    expect(events.published.map((event) => event.ownerId)).toEqual([ALICE, BOB]);
+  });
 });
