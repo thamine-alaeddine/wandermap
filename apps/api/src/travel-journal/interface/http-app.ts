@@ -1,5 +1,6 @@
 import Fastify from 'fastify';
 import type { TokenVerifier } from '../../shared-kernel/authenticated-user.js';
+import { DomainError } from '../../shared-kernel/domain-error.js';
 import type { CreateSpot, CreateSpotInput } from '../application/create-spot.js';
 
 export interface TravelJournalHttpDependencies {
@@ -32,8 +33,13 @@ export const buildTravelJournalHttpApp = ({
     ) {
       return reply.status(400).send({ code: 'INVALID_REQUEST' });
     }
-    const { spotId } = await createSpot.execute({ ...body, ownerId: user.userId });
-    return reply.status(201).send({ id: spotId });
+    try {
+      const { spotId } = await createSpot.execute({ ...body, ownerId: user.userId });
+      return reply.status(201).send({ id: spotId });
+    } catch (error) {
+      if (error instanceof DomainError) return reply.status(400).send({ code: error.code });
+      throw error;
+    }
   });
 
   return app;
