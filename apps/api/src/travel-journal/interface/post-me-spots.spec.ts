@@ -3,6 +3,7 @@ import { FixedClock } from '../../shared-kernel/test/fixed-clock.js';
 import { InMemoryTokenVerifier } from '../../shared-kernel/test/in-memory-token-verifier.js';
 import { SequentialIdGenerator } from '../../shared-kernel/test/sequential-id-generator.js';
 import { CreateSpot } from '../application/create-spot.js';
+import { aSpot, ORIGIN } from '../domain/test/spot-fixtures.js';
 import { InMemorySpotRepository } from '../test/in-memory-spot-repository.js';
 import { RecordingEventPublisher } from '../test/recording-event-publisher.js';
 import { buildTravelJournalHttpApp } from './http-app.js';
@@ -286,5 +287,35 @@ describe('POST /me/spots', () => {
     }
     expect(spots.all()).toEqual([]);
     expect(events.published).toEqual([]);
+  });
+
+  it('AC6 — answers 409 DUPLICATE_SPOT for a near-duplicate of the token user, not of another user', async () => {
+    // Given Alice already has a spot
+    const { post, spots, events } = setUp();
+    await spots.save(
+      aSpot({ id: 'existing', ownerId: ALICE, name: 'Café Flore', location: ORIGIN }),
+    );
+
+    // When Alice posts the same place with the same normalized name
+    const duplicate = await post({
+      authorization: `Bearer ${ALICE_TOKEN}`,
+      body: aBody({ name: 'CAFE flore', latitude: 0, longitude: 0 }),
+    });
+
+    // Then 409 DUPLICATE_SPOT and nothing new is saved
+    expect(duplicate.statusCode).toBe(409);
+    expect(duplicate.json()).toMatchObject({ code: 'DUPLICATE_SPOT' });
+    expect(spots.all().map((spot) => spot.id)).toEqual(['existing']);
+    expect(events.published).toEqual([]);
+
+    // When Bob posts it, naming Alice as owner
+    const other = await post({
+      authorization: `Bearer ${BOB_TOKEN}`,
+      body: aBody({ ownerId: ALICE, name: 'Café Flore', latitude: 0, longitude: 0 }),
+    });
+
+    // Then it is not a duplicate for him
+    expect(other.statusCode).toBe(201);
+    expect(spots.all().map((spot) => spot.ownerId)).toEqual([ALICE, BOB]);
   });
 });
