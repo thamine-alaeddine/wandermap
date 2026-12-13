@@ -4,6 +4,7 @@ import { FixedClock } from '../../shared-kernel/test/fixed-clock.js';
 import { InMemoryTokenVerifier } from '../../shared-kernel/test/in-memory-token-verifier.js';
 import { SequentialIdGenerator } from '../../shared-kernel/test/sequential-id-generator.js';
 import { CreateSpot } from '../application/create-spot.js';
+import { ListMySpotsInArea } from '../application/list-my-spots-in-area.js';
 import { aSpot, ORIGIN } from '../domain/test/spot-fixtures.js';
 import { InMemorySpotRepository } from '../test/in-memory-spot-repository.js';
 import { RecordingEventPublisher } from '../test/recording-event-publisher.js';
@@ -32,7 +33,12 @@ const setUp = (logger?: FastifyBaseLogger) => {
     ids: new SequentialIdGenerator('spot'),
     clock: new FixedClock(NOW),
   });
-  const app = buildTravelJournalHttpApp({ createSpot, tokens, ...(logger ? { logger } : {}) });
+  const app = buildTravelJournalHttpApp({
+    createSpot,
+    listMySpotsInArea: new ListMySpotsInArea({ spots }),
+    tokens,
+    ...(logger ? { logger } : {}),
+  });
   apps.push(app);
 
   type InjectOptions = {
