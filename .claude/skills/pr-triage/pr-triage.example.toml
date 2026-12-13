@@ -1,0 +1,35 @@
+# Copy to `.pr-triage.toml` at the root of your repository to tune pr_triage.
+# Tables below override the defaults key by key; [[rules]] are added to the defaults.
+# Path patterns are matched case-insensitively against "/" + path,
+# so '*/billing/*' matches "src/billing/x.ts" and "billing/x.ts".
+
+# Turn off default rules that are noisy for your codebase (ids are in pr_triage.py).
+disable_rules = []          # e.g. ['money-content', 'personal-data']
+# replace_default_rules = true   # start from no rules at all
+
+[policy]
+human_if_any_at_least = 4
+human_if_sum_at_least = 9
+human_if_untested_and_any_at_least = 3
+max_downward_override = 1   # how far an agent may lower a heuristic score (-1 = no limit)
+always_human_paths = [
+  # '*/billing/*',
+  # '*/.github/codeowners',
+]
+combos = [
+  { potential_damage = 3, blast_radius = 3 },
+  { potential_damage = 3, behavioral_complexity = 3 },
+]
+
+[thresholds]
+untested_lines = 30
+
+# Example: your own critical areas.
+# [[rules]]
+# id = 'tenant-isolation'
+# metric = 'potential_damage'
+# min = 5
+# paths = ['*/tenancy/*']
+# content = 'tenant_?id'          # optional; with paths, both must match
+# lines = 'both'                  # added | removed | both
+# reason = 'Tenant isolation: a bug leaks data across customers'

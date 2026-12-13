@@ -1,0 +1,164 @@
+# pr-triage tuning for Wandermap. Defaults live in
+# .claude/skills/pr-triage/scripts/pr_triage.py; see pr-triage.example.toml.
+# Path patterns are matched case-insensitively against "/" + path.
+
+disable_rules = ['public-contract', 'infrastructure', 'infra-damage']
+
+[policy]
+human_if_any_at_least = 4
+human_if_sum_at_least = 9
+human_if_untested_and_any_at_least = 3
+max_downward_override = 1
+always_human_paths = [
+  '*/.claude/*', '*/.github/*', '*/scripts/*', '*/claude.md',
+  '*/.dependency-cruiser.cjs', '*/stryker.config.*', '*/src/identity/*',
+]
+combos = [
+  { potential_damage = 3, blast_radius = 3 },
+  { potential_damage = 3, behavioral_complexity = 3 },
+]
+
+[thresholds]
+untested_lines = 30
+
+# ---------------------------- blast radius ----------------------------
+[[rules]]
+id = 'shared-kernel'
+metric = 'blast_radius'
+min = 3
+paths = ['*/shared-kernel/*']
+reason = 'Shared kernel: imported by every bounded context'
+
+[[rules]]
+id = 'domain-events'
+metric = 'blast_radius'
+min = 3
+paths = ['*/domain/*']
+content = '''\breadonly\s+type\s*:\s*'\w+'|\binterface\s+\w*EventPublisher\b'''
+reason = 'Domain event contract: other contexts consume it'
+
+[[rules]]
+id = 'domain-ports'
+metric = 'blast_radius'
+min = 3
+paths = ['*/domain/*-repository.ts', '*/domain/*-publisher.ts', '*/domain/*-verifier.ts',
+         '*/domain/*-storage.ts', '*/domain/ports/*']
+reason = 'Domain port: every adapter and use case depends on it'
+
+[[rules]]
+id = 'http-interface'
+metric = 'blast_radius'
+min = 3
+paths = ['*/interface/*']
+reason = 'HTTP interface: contract consumed by the mobile app'
+
+[[rules]]
+id = 'quality-gates'
+metric = 'blast_radius'
+min = 4
+paths = ['*/.dependency-cruiser.cjs', '*/stryker.config.*', '*/vitest.config.*', '*/biome.json',
+         '*/scripts/ci/*', '*/scripts/finish-story.sh', '*/scripts/lib/*']
+reason = 'Quality gate or CI script: weakens checks on every PR'
+
+[[rules]]
+id = 'agent-config'
+metric = 'blast_radius'
+min = 4
+paths = ['*/.claude/*', '*/claude.md', '*/scripts/agent.sh', '*/scripts/setup-github.sh',
+         '*/.github/codeowners']
+reason = 'Agent instructions, permissions or guard hooks: changes what every agent may do'
+
+# ------------------------- behavioral complexity ------------------------
+[[rules]]
+id = 'spatial-logic'
+metric = 'behavioral_complexity'
+min = 3
+content = '\b(ST_\w+|geography|geometry|SRID|antimeridian|haversine|bounding.?box|distance)\b'
+reason = 'Geospatial logic: wrap-around, precision and distance edge cases'
+
+[[rules]]
+id = 'event-delivery'
+metric = 'behavioral_complexity'
+min = 4
+content = '\b(EventBridge|PutEvents|SQS|SendMessage|ReceiveMessage|outbox)\b'
+reason = 'Asynchronous event delivery: ordering, duplicates and partial failure'
+
+# ---------------------------- potential damage ---------------------------
+[[rules]]
+id = 'identity-context'
+metric = 'potential_damage'
+min = 4
+paths = ['*/src/identity/*', '*cognito*', '*token-verifier*']
+reason = 'Identity: a fault can let users act as someone else'
+
+[[rules]]
+id = 'owner-scoping'
+metric = 'potential_damage'
+min = 3
+paths = ['*/application/*', '*/infrastructure/*', '*/interface/*']
+content = '(\bowner_id\b|\bownerId\s*[!=]==?|\bfindBy\w*Owner\w*|\w+ForOwner\b|\bAuthenticatedUser\b)'
+reason = "Owner scoping: a fault can expose or change another user's spots"
+
+[[rules]]
+id = 'location-exposure'
+metric = 'potential_damage'
+min = 4
+paths = ['*/interface/*', '*/discovery/*', '*/social/*', '*-created.ts', '*-updated.ts']
+content = '\b(latitude|longitude|coordinates|location)\b'
+reason = "Users' coordinates may leave the owner's context (location privacy)"
+
+[[rules]]
+id = 'media-access'
+metric = 'potential_damage'
+min = 4
+paths = ['*/src/media/*']
+content = '\b(presign\w*|getSignedUrl|ACL|public-read|PutObject|DeleteObject|bucket)\b'
+reason = 'Media storage access: photos may become public or be deleted'
+
+[[rules]]
+id = 'agent-guardrails'
+metric = 'potential_damage'
+min = 4
+paths = ['*/.claude/hooks/*', '*/.claude/settings*.json', '*/.github/codeowners',
+         '*/scripts/ci/*']
+reason = 'Guardrail that keeps agents from pushing, merging or editing protected paths'
+
+# ---------------------- replacements for disabled defaults ----------------------
+[[rules]]
+id = 'public-contract-no-api-folder'
+metric = 'blast_radius'
+min = 3
+paths = ['*openapi*', '*swagger*', '*.proto', '*.graphql', '*.gql', '*/contracts/*', '*/contract/*',
+         '*/dto/*', '*/dtos/*', '*/events/*', '*/messages/*', '*/sdk/*']
+reason = 'Contract consumed by other code or clients'
+
+[[rules]]
+id = 'iac'
+metric = 'blast_radius'
+min = 4
+paths = ['*.tf', '*.tfvars', '*/terraform/*', '*/k8s/*', '*/kubernetes/*', '*/helm/*', '*/charts/*',
+         '*dockerfile*', '*docker-compose*', '*/compose.y*ml', '*/cloudformation/*', '*/cdk/*',
+         '*/pulumi/*', '*/ansible/*', '*/infra/*', '*/deploy/*', '*/nginx*']
+reason = 'Infrastructure or deployment definition'
+
+[[rules]]
+id = 'iac-damage'
+metric = 'potential_damage'
+min = 4
+paths = ['*.tf', '*.tfvars', '*/terraform/*', '*/k8s/*', '*/kubernetes/*', '*/helm/*', '*/charts/*',
+         '*/cloudformation/*', '*/cdk/*', '*/pulumi/*', '*/infra/*']
+reason = 'Infrastructure misconfiguration can take production down'
+
+[[rules]]
+id = 'sql-schema'
+metric = 'blast_radius'
+min = 4
+content = '\b(CREATE|ALTER|DROP)\s+(TABLE|INDEX|EXTENSION|TYPE|VIEW)\b'
+reason = 'Database schema change: shared by all code reading this data'
+
+[[rules]]
+id = 'sql-schema-damage'
+metric = 'potential_damage'
+min = 3
+content = '\b(CREATE|ALTER)\s+(TABLE|INDEX|EXTENSION|TYPE|VIEW)\b'
+reason = 'Schema change: data shape changes are hard to roll back'
