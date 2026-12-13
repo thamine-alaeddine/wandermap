@@ -1,6 +1,7 @@
 import { describe } from 'vitest';
 import { InMemorySpotRepository } from './in-memory-spot-repository.js';
 import {
+  neverReturnsAnotherOwnersSpots,
   readsBackEverySpotField,
   returnsTheNewestSpotsFirstUpToTheLimit,
 } from './spot-repository-contract.js';
@@ -10,4 +11,5 @@ describe('AC1 — SpotRepository contract: in memory', () => {
 
   readsBackEverySpotField(fresh);
   returnsTheNewestSpotsFirstUpToTheLimit(fresh);
+  neverReturnsAnotherOwnersSpots(fresh);
 });

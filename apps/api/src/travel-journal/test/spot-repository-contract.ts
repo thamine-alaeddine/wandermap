@@ -54,3 +54,18 @@ export const returnsTheNewestSpotsFirstUpToTheLimit = (fresh: FreshRepository): 
     );
   });
 };
+
+export const neverReturnsAnotherOwnersSpots = (fresh: FreshRepository): void => {
+  it('AC6 — an owner never gets another owner’s spots from the area query', async () => {
+    // Given
+    const spots = await fresh();
+    await spots.save(aSpot({ id: 'mine', ownerId: 'owner-a' }));
+    await spots.save(aSpot({ id: 'theirs', ownerId: 'owner-b' }));
+    // When
+    const mine = await spots.findByOwnerInArea('owner-a', WHOLE_WORLD, LIMIT);
+    const theirs = await spots.findByOwnerInArea('owner-b', WHOLE_WORLD, LIMIT);
+    // Then
+    expect(mine.map((spot) => spot.id)).toEqual(['mine']);
+    expect(theirs.map((spot) => spot.id)).toEqual(['theirs']);
+  });
+};
