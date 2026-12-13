@@ -93,3 +93,28 @@ export const includesTheEdgesOfTheAreaOnly = (fresh: FreshRepository): void => {
     ]);
   });
 };
+
+const ACROSS_ANTIMERIDIAN = BoundingBox.create({ south: -10, west: 170, north: 10, east: -170 });
+
+export const handlesAnAreaAcrossTheAntimeridian = (fresh: FreshRepository): void => {
+  it('AC4 — a box across the antimeridian returns spots on both sides, edges included', async () => {
+    // Given
+    const spots = await fresh();
+    await spots.save(aSpot({ id: 'east-side', location: Location.create(0, 175) }));
+    await spots.save(aSpot({ id: 'west-side', location: Location.create(0, -175) }));
+    await spots.save(aSpot({ id: 'west-edge', location: Location.create(0, 170) }));
+    await spots.save(aSpot({ id: 'east-edge', location: Location.create(0, -170) }));
+    await spots.save(aSpot({ id: 'greenwich', location: Location.create(0, 0) }));
+    await spots.save(aSpot({ id: 'past-west-edge', location: Location.create(0, 169.999999) }));
+    await spots.save(aSpot({ id: 'past-east-edge', location: Location.create(0, -169.999999) }));
+    // When
+    const result = await spots.findByOwnerInArea('owner-a', ACROSS_ANTIMERIDIAN, LIMIT);
+    // Then
+    expect(result.map((spot) => spot.id).sort()).toEqual([
+      'east-edge',
+      'east-side',
+      'west-edge',
+      'west-side',
+    ]);
+  });
+};

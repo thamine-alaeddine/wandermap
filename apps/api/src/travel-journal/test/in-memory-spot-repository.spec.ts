@@ -1,6 +1,7 @@
 import { describe } from 'vitest';
 import { InMemorySpotRepository } from './in-memory-spot-repository.js';
 import {
+  handlesAnAreaAcrossTheAntimeridian,
   includesTheEdgesOfTheAreaOnly,
   neverReturnsAnotherOwnersSpots,
   readsBackEverySpotField,
@@ -14,4 +15,5 @@ describe('AC1 — SpotRepository contract: in memory', () => {
   returnsTheNewestSpotsFirstUpToTheLimit(fresh);
   neverReturnsAnotherOwnersSpots(fresh);
   includesTheEdgesOfTheAreaOnly(fresh);
+  handlesAnAreaAcrossTheAntimeridian(fresh);
 });

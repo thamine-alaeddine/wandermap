@@ -2,6 +2,7 @@ import type pg from 'pg';
 import { afterAll, beforeAll, describe } from 'vitest';
 import { type PostgisTestServer, startPostgisTestServer } from '../test/postgis-test-server.js';
 import {
+  handlesAnAreaAcrossTheAntimeridian,
   includesTheEdgesOfTheAreaOnly,
   neverReturnsAnotherOwnersSpots,
   readsBackEverySpotField,
@@ -33,4 +34,5 @@ describe('AC1 — SpotRepository contract: PostGIS', () => {
   returnsTheNewestSpotsFirstUpToTheLimit(fresh);
   neverReturnsAnotherOwnersSpots(fresh);
   includesTheEdgesOfTheAreaOnly(fresh);
+  handlesAnAreaAcrossTheAntimeridian(fresh);
 });
