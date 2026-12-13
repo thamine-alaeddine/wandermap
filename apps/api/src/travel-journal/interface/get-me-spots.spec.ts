@@ -124,4 +124,14 @@ describe('GET /me/spots', () => {
     expect(response.statusCode).toBe(400);
     expect(response.json()).toEqual({ code: 'INVALID_REQUEST' });
   });
+
+  it('AC5 — rejects south > north with INVALID_BOUNDING_BOX', async () => {
+    // Given
+    const { get } = setUp();
+    // When
+    const response = await get('bbox=20,-30,-10,40');
+    // Then
+    expect(response.statusCode).toBe(400);
+    expect(response.json()).toEqual({ code: 'INVALID_BOUNDING_BOX' });
+  });
 });
