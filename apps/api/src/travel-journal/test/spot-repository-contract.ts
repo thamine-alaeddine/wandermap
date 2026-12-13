@@ -4,7 +4,13 @@ import { Location } from '../domain/location.js';
 import { Rating } from '../domain/rating.js';
 import { Spot } from '../domain/spot.js';
 import type { SpotRepository } from '../domain/spot-repository.js';
-import { aSpot, CREATED_AT } from '../domain/test/spot-fixtures.js';
+import {
+  aSpot,
+  atLeastMetersEastOfOrigin,
+  CREATED_AT,
+  metersEastOfOrigin,
+  ORIGIN,
+} from '../domain/test/spot-fixtures.js';
 import { snapshotOf } from './spot-snapshot.js';
 
 export type FreshRepository = () => Promise<SpotRepository>;
@@ -116,5 +122,23 @@ export const handlesAnAreaAcrossTheAntimeridian = (fresh: FreshRepository): void
       'west-edge',
       'west-side',
     ]);
+  });
+};
+
+export const findsANearDuplicateBelowTenMetersOnly = (fresh: FreshRepository): void => {
+  it('AC3 — finds a same-name spot 9.9 m away and not one 10 m away', async () => {
+    // Given
+    const spots = await fresh();
+    await spots.save(aSpot({ id: 'stored', name: 'Café Flore', location: ORIGIN }));
+    // When
+    const at9point9 = await spots.findNearDuplicateOf(
+      aSpot({ id: 'close', name: '  cafe FLORE ', location: metersEastOfOrigin(9.9) }),
+    );
+    const at10 = await spots.findNearDuplicateOf(
+      aSpot({ id: 'far', name: 'cafe flore', location: atLeastMetersEastOfOrigin(10) }),
+    );
+    // Then
+    expect(at9point9?.id).toBe('stored');
+    expect(at10).toBeNull();
   });
 };

@@ -1,6 +1,7 @@
 import { describe } from 'vitest';
 import { InMemorySpotRepository } from './in-memory-spot-repository.js';
 import {
+  findsANearDuplicateBelowTenMetersOnly,
   handlesAnAreaAcrossTheAntimeridian,
   includesTheEdgesOfTheAreaOnly,
   neverReturnsAnotherOwnersSpots,
@@ -16,4 +17,5 @@ describe('AC1 — SpotRepository contract: in memory', () => {
   neverReturnsAnotherOwnersSpots(fresh);
   includesTheEdgesOfTheAreaOnly(fresh);
   handlesAnAreaAcrossTheAntimeridian(fresh);
+  findsANearDuplicateBelowTenMetersOnly(fresh);
 });
