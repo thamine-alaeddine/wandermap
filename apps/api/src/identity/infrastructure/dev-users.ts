@@ -26,21 +26,6 @@ export class DevUsers {
   private constructor(readonly users: readonly DevUser[]) {}
 
   static of(users: readonly DevUser[]): DevUsers {
-    return new DevUsers(users);
-  }
-
-  static parse(raw: string | undefined): DevUsers {
-    if (raw === undefined || raw.trim() === '') {
-      throw new DevUsersEmptyError('DEV_USERS is empty');
-    }
-    const users = raw.split(',').map((entry) => {
-      const parts = entry.split('=').map((part) => part.trim());
-      const [name, token] = parts;
-      if (parts.length !== 2 || !name || !token) {
-        throw new DevUsersMalformedError('Malformed DEV_USERS entry: expected name=token');
-      }
-      return { name, token };
-    });
     const seenNames = new Set<string>();
     for (const { name } of users) {
       if (seenNames.has(name)) {
@@ -56,5 +41,20 @@ export class DevUsers {
       seenTokens.add(token);
     }
     return new DevUsers(users);
+  }
+
+  static parse(raw: string | undefined): DevUsers {
+    if (raw === undefined || raw.trim() === '') {
+      throw new DevUsersEmptyError('DEV_USERS is empty');
+    }
+    const users = raw.split(',').map((entry) => {
+      const parts = entry.split('=').map((part) => part.trim());
+      const [name, token] = parts;
+      if (parts.length !== 2 || !name || !token) {
+        throw new DevUsersMalformedError('Malformed DEV_USERS entry: expected name=token');
+      }
+      return { name, token };
+    });
+    return DevUsers.of(users);
   }
 }
