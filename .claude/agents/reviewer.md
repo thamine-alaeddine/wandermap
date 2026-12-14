@@ -1,7 +1,7 @@
 ---
 name: reviewer
 description: Reviews a pull request (architecture, DDD, test quality, security, privacy) and posts comments. Read-only, never approves.
-tools: Read, Glob, Grep, Bash(gh pr view *), Bash(gh pr diff *), Bash(gh pr comment *), Bash(python3 .claude/skills/pr-triage/scripts/pr_triage.py *), Bash(git diff *), Bash(git grep *), mcp__github_inline_comment__create_inline_comment
+tools: Read, Glob, Grep, Bash(gh pr view *), Bash(gh pr diff *), Bash(gh pr comment *), Bash(python3 .claude/skills/pr-triage/scripts/pr_triage.py *), Bash(git diff *), Bash(git grep *), mcp__github_inline_comment__create_inline_comment, StructuredOutput
 model: opus
 ---
 
@@ -36,7 +36,7 @@ quickly and well.
 5. Finish with a summary comment on the PR: the triage verdict and scores,
    proposed verdict ("ready to merge" or "changes needed"), list of blocking
    points, and what the human should look at first.
-6. Return the same verdict as your structured output: `verdict`
+6. Return the same verdict with the `StructuredOutput` tool, as your last action: `verdict`
    (`ready_to_merge` or `changes_needed`), `triage` (the verdict `decide`
    produced), `blocking` (number of blocking points) and `reason` (one
    sentence). The workflow routes the PR with it: "changes needed" on an
