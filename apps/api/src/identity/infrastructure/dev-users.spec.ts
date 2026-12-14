@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DevUsers, DevUsersEmptyError } from './dev-users.js';
+import { DevUsers, DevUsersEmptyError, DevUsersMalformedError } from './dev-users.js';
 
 const ALICE_AND_BOB = [
   { name: 'alice', token: 'tokA' },
@@ -33,4 +33,16 @@ describe('DevUsers.parse', () => {
     expect(parse).toThrow(DevUsersEmptyError);
     expect(parse).toThrow(expect.objectContaining({ code: 'DEV_USERS_EMPTY' }));
   });
+
+  it.each(['alice', 'alice=tokA,bob', '=tokA', 'alice=', 'alice=a=b', 'alice=tokA,,bob=tokB'])(
+    'AC4 — rejects a malformed entry (%j)',
+    (raw) => {
+      // Given a DEV_USERS with a malformed entry
+      // When parsing
+      const parse = () => DevUsers.parse(raw);
+      // Then
+      expect(parse).toThrow(DevUsersMalformedError);
+      expect(parse).toThrow(expect.objectContaining({ code: 'DEV_USERS_MALFORMED' }));
+    },
+  );
 });
