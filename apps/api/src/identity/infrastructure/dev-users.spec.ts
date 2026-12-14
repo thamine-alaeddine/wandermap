@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DevUsers } from './dev-users.js';
+import { DevUsers, DevUsersEmptyError } from './dev-users.js';
 
 const ALICE_AND_BOB = [
   { name: 'alice', token: 'tokA' },
@@ -23,5 +23,14 @@ describe('DevUsers.parse', () => {
     const devUsers = DevUsers.parse(raw);
     // Then
     expect(devUsers.users).toEqual(ALICE_AND_BOB);
+  });
+
+  it.each([undefined, '', '   '])('AC3 — rejects an empty configuration (%j)', (raw) => {
+    // Given an undefined, empty or blank DEV_USERS
+    // When parsing
+    const parse = () => DevUsers.parse(raw);
+    // Then
+    expect(parse).toThrow(DevUsersEmptyError);
+    expect(parse).toThrow(expect.objectContaining({ code: 'DEV_USERS_EMPTY' }));
   });
 });
