@@ -1,16 +1,25 @@
 name: "Agent · review fixes"
 
-# The maintainer comments "/fix [instructions]" on a story/* PR. The developer
+# The maintainer comments "/fix [instructions]" on a story/* PR, or the
+# reviewer workflow dispatches it (auto-fix of an AGENT_REVIEW PR). The developer
 # applies the unresolved review threads and the instructions with the TDD loop,
 # then scripts/finish-story.sh checks the definition of done and pushes once;
-# the reviewer and CI run again on that push.
+# the reviewer and CI run again on that push. No push: the maintainer is pinged.
 
 on:
   issue_comment:
     types: [created]
+  workflow_dispatch:
+    inputs:
+      pr:
+        description: Pull request number
+        required: true
+      instructions:
+        description: Instructions for the developer
+        default: Fix the blocking points of the agent review.
 
 concurrency:
-  group: agent-fix-${{ github.event.issue.number }}
+  group: agent-fix-${{ inputs.pr || github.event.issue.number }}
   cancel-in-progress: false
 
 permissions:
@@ -19,16 +28,21 @@ permissions:
 jobs:
   fix:
     if: >-
-      github.event.issue.pull_request &&
-      github.event.comment.user.login == vars.MAINTAINER &&
-      startsWith(github.event.comment.body, '/fix')
+      github.event_name == 'workflow_dispatch' || (
+        github.event.issue.pull_request &&
+        github.event.comment.user.login == vars.MAINTAINER &&
+        startsWith(github.event.comment.body, '/fix')
+      )
     runs-on: ubuntu-latest
     timeout-minutes: 90
     permissions:
       contents: read
+      issues: write
+      pull-requests: write
       id-token: write
     env:
-      PR: ${{ github.event.issue.number }}
+      PR: ${{ inputs.pr || github.event.issue.number }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
     steps:
       - id: app
         uses: actions/create-github-app-token@v3
@@ -61,7 +75,7 @@ jobs:
         id: review
         env:
           GH_TOKEN: ${{ steps.app.outputs.token }}
-          COMMENT: ${{ github.event.comment.body }}
+          COMMENT: ${{ inputs.instructions || github.event.comment.body }}
         run: |
           owner="${GITHUB_REPOSITORY%/*}" name="${GITHUB_REPOSITORY#*/}"
           {
@@ -103,10 +117,11 @@ jobs:
         env:
           GH_TOKEN: ${{ steps.app.outputs.token }}
         with:
+          allowed_bots: "github-actions"
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           github_token: ${{ steps.app.outputs.token }}
           prompt: |
-            Fix the review of PR #${{ github.event.issue.number }} on branch
+            Fix the review of PR #${{ env.PR }} on branch
             ${{ steps.pr.outputs.branch }}, following your role instructions
             ("Review fixes") and CLAUDE.md. Apply each point with the TDD loop,
             then run ./scripts/finish-story.sh. If a point is wrong or out of
@@ -119,6 +134,7 @@ jobs:
             --allowedTools "Read,Glob,Grep,Edit,Write,Bash(pnpm test),Bash(pnpm test *),Bash(pnpm exec vitest *),Bash(pnpm typecheck),Bash(pnpm depcruise),Bash(pnpm lint),Bash(pnpm lint:fix),Bash(pnpm test:mutation),Bash(node scripts/ci/check-tdd-history.mjs *),Bash(git status),Bash(git diff *),Bash(git log *),Bash(git add *),Bash(git commit -m *),Bash(git reset --soft HEAD~1),Bash(./scripts/finish-story.sh),Bash(gh issue view *),Bash(gh pr view *)"
 
       - name: Check the fixes were pushed
+        id: pushed
         env:
           BRANCH: ${{ steps.pr.outputs.branch }}
           START: ${{ steps.review.outputs.start }}
@@ -126,14 +142,23 @@ jobs:
           git fetch --quiet origin "$BRANCH"
           if [ "$(git rev-parse HEAD)" = "$START" ]; then
             echo "::notice::The developer made no change (see its final message)."
+            echo "changed=false" >> "$GITHUB_OUTPUT"
           elif [ "$(git rev-parse HEAD)" != "$(git rev-parse "origin/$BRANCH")" ]; then
             echo "::error::Fixes were committed but not pushed: scripts/finish-story.sh did not succeed."
             exit 1
           fi
 
-      - name: Report the failure on the PR
-        if: failure()
+      - name: Ping the maintainer
+        if: failure() || steps.pushed.outputs.changed == 'false'
         env:
-          GH_TOKEN: ${{ steps.app.outputs.token }}
+          GH_TOKEN: ${{ github.token }}
+          MAINTAINER: ${{ vars.MAINTAINER }}
+          CHANGED: ${{ steps.pushed.outputs.changed }}
         run: |
-          gh pr comment "$PR" --repo "$GITHUB_REPOSITORY" --body "⚠️ /fix failed: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+          if [ "$CHANGED" = false ]; then
+            message="The developer pushed no fix (its reasons are at the end of $RUN_URL)."
+          else
+            message="⚠️ The review fixes failed: $RUN_URL"
+          fi
+          gh pr edit "$PR" --repo "$GITHUB_REPOSITORY" --remove-label agent:fixing --add-label awaiting-human
+          gh pr comment "$PR" --repo "$GITHUB_REPOSITORY" --body "@$MAINTAINER $message"

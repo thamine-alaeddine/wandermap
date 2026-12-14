@@ -3,7 +3,8 @@
 # Usage: ./scripts/agent.sh planner [claude args…]
 #        ./scripts/agent.sh developer <issue> [claude args…]
 # The developer works on a local story/<issue>-<title> branch and pushes only
-# through scripts/finish-story.sh. The reviewer only runs in CI.
+# through scripts/finish-story.sh. In CI, labelling a story "ready" starts the
+# same developer (agent-developer.yml); the reviewer only runs in CI.
 # Needs the <AGENT>_APP_ID repo variable and ~/.config/wandermap/<agent>.pem.
 set -euo pipefail
 
@@ -52,10 +53,7 @@ shift
 gh issue view "$issue" --json labels -q '.labels[].name' | grep -qx ready \
   || { echo "Issue #$issue is not labelled ready: the story needs your approval first." >&2; exit 1; }
 
-title=$(gh issue view "$issue" --json title -q .title)
-slug=$(printf '%s' "$title" | iconv -f utf-8 -t ascii//TRANSLIT \
-  | tr '[:upper:]' '[:lower:]' | sed -E 's/[^a-z0-9]+/-/g; s/^-+|-+$//g' | cut -c1-40)
-branch="story/${issue}-${slug}"
+branch=$("$(dirname "$0")/lib/story-branch.sh" "$issue")
 
 if [ "$(git symbolic-ref --quiet --short HEAD || true)" != "$branch" ]; then
   [ -z "$(git status --porcelain --untracked-files=no)" ] || { echo "Uncommitted changes: commit or stash them first." >&2; exit 1; }

@@ -6,19 +6,22 @@ Location-based travel social network, built by a team of Claude agents
 ## The flow
 
 ```
- You + planner        developer (local)           reviewer (CI)
- ─────────────        ─────────────────           ─────────────
- "story" issue    ──► TDD loop per case:     ──►  review
-       │              red → green → refactor       comments
-       ▼              one commit per step             │
- 🧑 GATE 1            push + PR once done             ▼
- "ready" label        (finish-story.sh)         🧑 GATE 2
-                                                approval + merge
+ You + planner        developer (CI)              reviewer (CI)
+ ─────────────        ──────────────              ─────────────
+ "story" issue    ──► TDD loop per case:     ──►  review + verdict
+       │              red → green → refactor       │         │
+       ▼              one commit per step          │ changes needed,
+ 🧑 GATE 1            push + PR once done          │ AGENT_REVIEW
+ "ready" label        (finish-story.sh)     ◄──────┘ (auto-fix, ≤ 2 rounds)
+                                                     │
+                                            otherwise: "awaiting-human"
+                                            + @mention ──► 🧑 GATE 2
+                                                          approval + merge
 ```
 
 | Gate | Who | How | What enforces it |
 |---|---|---|---|
-| 1. Story ready | you | `ready` label | `scripts/agent.sh developer` refuses an issue without it |
+| 1. Story ready | you | `ready` label | `agent-developer.yml` starts only on `ready` set by `MAINTAINER` on a `story` issue; `scripts/agent.sh developer` refuses an issue without it |
 | 2. Merge | you | PR approval | branch protection + `CODEOWNERS` + "Merge gate" check |
 
 ### Automatic safeguards
@@ -66,7 +69,7 @@ App:
 | Agent | Variable | Secret | Repository permissions (read/write unless noted) |
 |---|---|---|---|
 | planner | `PLANNER_APP_ID` | none (local only) | Issues |
-| developer | `DEVELOPER_APP_ID` | `DEVELOPER_APP_PRIVATE_KEY` (`/fix` only) | Contents, Pull requests, Issues (read) |
+| developer | `DEVELOPER_APP_ID` | `DEVELOPER_APP_PRIVATE_KEY` (stories and fixes in CI) | Contents, Pull requests, Issues (read) |
 | reviewer | `REVIEWER_APP_ID` | `REVIEWER_APP_PRIVATE_KEY` | Pull requests, Contents (read); CI only |
 
 1. For each agent: *Settings → Developer settings → GitHub Apps → New GitHub
@@ -85,8 +88,8 @@ App:
    launch it with `./scripts/agent.sh planner` or
    `./scripts/agent.sh developer <issue>`: its issues, commits, pushes and PRs
    then come from its app, not from your account. The planner always runs
-   this way, the developer too except for `/fix` review fixes; the reviewer
-   only runs in GitHub Actions.
+   this way; the developer runs in GitHub Actions by default, locally when
+   you launch it; the reviewer only runs in GitHub Actions.
 
 > **Bedrock**: to route model calls through your AWS account, replace
 > `claude_code_oauth_token` with `use_bedrock: "true"` and add an
@@ -117,18 +120,21 @@ pnpm typecheck && pnpm lint && pnpm depcruise && pnpm test && pnpm test:mutation
    > Break down the epic "create and display a spot on my map profile"
    ```
    The planner interviews you one question at a time before proposing stories.
-2. **Gate 1**: review the created issues, adjust them, set `ready` on the one
+2. **Gate 1**: review the created issues, adjust them, set `ready` on the ones
    to start.
-3. **Develop** (locally):
-   ```bash
-   ./scripts/agent.sh developer 12
-   ```
-   The launcher checks the issue is `ready`, checks out
-   `story/12-<title>` from `origin/main` and starts the developer. It runs
-   the TDD loop with one local commit per red, green and refactor step, then
-   `./scripts/finish-story.sh` pushes the branch and opens the PR. The
-   reviewer comments in CI.
-4. **Fixes**: review the tests with the PR checklist, then comment on the PR:
+3. **Develop** (CI, one run per issue, in parallel): `agent-developer.yml`
+   comments the run link on the issue, checks out `story/12-<title>` from
+   `origin/main` and starts the developer. It runs the TDD loop with one
+   commit per red, green and refactor step, then `./scripts/finish-story.sh`
+   pushes the branch and opens the PR. If it fails, the issue gets
+   `agent:blocked` and you are mentioned. To develop locally instead:
+   `./scripts/agent.sh developer 12`.
+4. **Review**: the reviewer comments and returns a verdict. "Changes needed"
+   on an `AGENT_REVIEW` PR dispatches the developer to fix it (`agent:fixing`,
+   at most 2 rounds), then the reviewer runs again. Otherwise the PR gets
+   `awaiting-human` and a comment mentions you: ready to merge,
+   `HUMAN_REVIEW`, still blocked after 2 rounds, or the fix pushed nothing.
+5. **Fixes**: review the tests with the PR checklist, then comment on the PR:
    ```
    /fix apply the reviewer's points, except the naming one
    ```
@@ -137,14 +143,15 @@ pnpm typecheck && pnpm lint && pnpm depcruise && pnpm test && pnpm test:mutation
    through `finish-story.sh`; the reviewer and CI run again on that push.
    Resolve the threads you consider done before the next `/fix`. You can also
    relaunch `./scripts/agent.sh developer 12` to fix locally.
-5. **Gate 2**: approve and merge.
+6. **Gate 2**: approve and merge.
 
 ## Structure
 
 ```
 .claude/agents/        the 3 roles (prompt + allowed tools + hooks)
 .claude/hooks/         developer guards (one TDD step per commit, no push)
-.github/workflows/     ci, agent-reviewer, agent-fix (/fix comments)
+.github/workflows/     ci, agent-developer (ready label), agent-reviewer,
+                       agent-fix (/fix comments, auto-fix)
 scripts/agent.sh       local launcher (planner, developer)
 scripts/finish-story.sh  definition of done, then push and PR
 scripts/ci/            TDD history replay

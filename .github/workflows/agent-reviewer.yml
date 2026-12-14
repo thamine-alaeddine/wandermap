@@ -1,7 +1,9 @@
 name: "Agent · reviewer"
 
-# The developer works locally and pushes a story/* branch only when the story
-# is done (scripts/finish-story.sh), so every push is ready for review.
+# Runs on every push of a story/* PR (developer or auto-fix). The reviewer
+# returns a verdict; "changes needed" on an AGENT_REVIEW PR dispatches
+# agent-fix.yml (at most MAX_AUTO_FIX rounds), anything else labels the PR
+# awaiting-human and pings the maintainer.
 # Human gate 2: the maintainer approves and merges.
 
 on:
@@ -24,13 +26,24 @@ jobs:
     timeout-minutes: 20
     permissions:
       contents: read
+      issues: write
+      pull-requests: write
+      actions: write
       id-token: write
+    env:
+      PR: ${{ github.event.pull_request.number }}
+      MAX_AUTO_FIX: 2
     steps:
       - id: app
         uses: actions/create-github-app-token@v3
         with:
           app-id: ${{ vars.REVIEWER_APP_ID }}
           private-key: ${{ secrets.REVIEWER_APP_PRIVATE_KEY }}
+
+      - name: Clear the routing labels
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh pr edit "$PR" --repo "$GITHUB_REPOSITORY" --remove-label awaiting-human --remove-label agent:fixing || true
 
       - uses: actions/checkout@v7
         with:
@@ -43,6 +56,7 @@ jobs:
           python-version: "3.12"
 
       - name: Agent reviewer
+        id: review
         uses: anthropics/claude-code-action@v1
         env:
           GH_TOKEN: ${{ steps.app.outputs.token }}
@@ -53,8 +67,45 @@ jobs:
           prompt: |
             Review PR ${{ github.repository }}#${{ github.event.pull_request.number }}
             following your role instructions, post your inline comments, then a
-            summary comment.
+            summary comment, and return your verdict.
           claude_args: |
             --agent reviewer
             --max-turns 50
             --allowedTools "Read,Glob,Grep,Bash(gh pr view *),Bash(gh pr diff *),Bash(gh pr comment *),Bash(python3 .claude/skills/pr-triage/scripts/pr_triage.py *),Bash(git diff *),Bash(git grep *),mcp__github_inline_comment__create_inline_comment"
+            --json-schema '{"type":"object","properties":{"verdict":{"type":"string","enum":["ready_to_merge","changes_needed"]},"triage":{"type":"string","enum":["AGENT_REVIEW","HUMAN_REVIEW"]},"blocking":{"type":"integer","minimum":0},"reason":{"type":"string"}},"required":["verdict","triage","blocking","reason"]}'
+
+      - name: Route the PR
+        if: ${{ !cancelled() }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MAINTAINER: ${{ vars.MAINTAINER }}
+          VERDICT: ${{ fromJSON(steps.review.outputs.structured_output || '{}').verdict }}
+          TRIAGE: ${{ fromJSON(steps.review.outputs.structured_output || '{}').triage }}
+          BLOCKING: ${{ fromJSON(steps.review.outputs.structured_output || '{}').blocking }}
+          REASON: ${{ fromJSON(steps.review.outputs.structured_output || '{}').reason }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          marker='<!-- agent-fix:auto -->'
+          rounds=$(gh pr view "$PR" --repo "$GITHUB_REPOSITORY" --json comments \
+            --jq "[.comments[] | select(.body | contains(\"$marker\"))] | length")
+          echo "verdict=$VERDICT triage=$TRIAGE blocking=$BLOCKING auto-fix rounds=$rounds"
+
+          if [ "$VERDICT" = changes_needed ] && [ "$TRIAGE" = AGENT_REVIEW ] && [ "$rounds" -lt "$MAX_AUTO_FIX" ]; then
+            gh pr edit "$PR" --repo "$GITHUB_REPOSITORY" --add-label agent:fixing
+            gh pr comment "$PR" --repo "$GITHUB_REPOSITORY" --body "$marker
+          🔁 Auto-fix round $((rounds + 1))/$MAX_AUTO_FIX: $REASON"
+            gh workflow run agent-fix.yml --repo "$GITHUB_REPOSITORY" --ref main -f pr="$PR"
+            exit 0
+          fi
+
+          if [ -z "$VERDICT" ]; then
+            message="⚠️ The reviewer returned no verdict ($RUN_URL): please check this PR."
+          elif [ "$TRIAGE" = HUMAN_REVIEW ]; then
+            message="pr-triage says HUMAN_REVIEW: please review, starting with the reviewer's summary. $REASON"
+          elif [ "$VERDICT" = changes_needed ]; then
+            message="Still $BLOCKING blocking point(s) after $rounds auto-fix round(s): review, then comment \`/fix …\` or fix it yourself. $REASON"
+          else
+            message="✅ Agent review passed: ready for your approval and merge. $REASON"
+          fi
+          gh pr edit "$PR" --repo "$GITHUB_REPOSITORY" --add-label awaiting-human
+          gh pr comment "$PR" --repo "$GITHUB_REPOSITORY" --body "@$MAINTAINER $message"

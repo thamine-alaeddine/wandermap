@@ -1,0 +1,109 @@
+name: "Agent · developer"
+
+# Human gate 1: the maintainer labels a story issue "ready". The developer
+# implements it with the TDD loop on story/<issue>-<title>, then
+# scripts/finish-story.sh checks the definition of done, pushes and opens the
+# PR, which starts CI and the reviewer. On failure the maintainer is pinged.
+
+on:
+  issues:
+    types: [labeled]
+
+concurrency:
+  group: agent-developer-${{ github.event.issue.number }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  develop:
+    if: >-
+      github.event.label.name == 'ready' &&
+      github.event.sender.login == vars.MAINTAINER &&
+      contains(github.event.issue.labels.*.name, 'story') &&
+      !contains(github.event.issue.labels.*.name, 'agent:blocked')
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    permissions:
+      contents: read
+      issues: write
+      id-token: write
+    env:
+      ISSUE: ${{ github.event.issue.number }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+    steps:
+      - id: app
+        uses: actions/create-github-app-token@v3
+        with:
+          app-id: ${{ vars.DEVELOPER_APP_ID }}
+          private-key: ${{ secrets.DEVELOPER_APP_PRIVATE_KEY }}
+
+      - name: Announce the run on the issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh issue comment "$ISSUE" --repo "$GITHUB_REPOSITORY" --body "🛠️ Developer started: $RUN_URL"
+
+      - uses: actions/checkout@v7
+        with:
+          token: ${{ steps.app.outputs.token }}
+          fetch-depth: 0
+
+      - name: Check out the story branch
+        id: branch
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+        run: |
+          branch=$(scripts/lib/story-branch.sh "$ISSUE")
+          if git ls-remote --exit-code --heads origin "$branch" >/dev/null; then
+            git fetch --quiet origin "$branch"
+            git switch -c "$branch" --track "origin/$branch"
+          else
+            git switch -c "$branch" origin/main
+          fi
+          echo "name=$branch" >> "$GITHUB_OUTPUT"
+
+      - uses: ./.github/actions/setup
+
+      - name: Configure the commit author
+        run: |
+          git config user.name "${{ steps.app.outputs.app-slug }}[bot]"
+          git config user.email "${{ steps.app.outputs.app-slug }}[bot]@users.noreply.github.com"
+
+      - name: Agent developer
+        uses: anthropics/claude-code-action@v1
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          github_token: ${{ steps.app.outputs.token }}
+          prompt: |
+            Implement issue #${{ github.event.issue.number }} with the TDD loop on
+            branch ${{ steps.branch.outputs.name }}, then run ./scripts/finish-story.sh.
+            If its PR already exists, apply the review fixes first.
+          claude_args: |
+            --agent developer
+            --max-turns 200
+            --allowedTools "Read,Glob,Grep,Edit,Write,Bash(pnpm test),Bash(pnpm test *),Bash(pnpm exec vitest *),Bash(pnpm typecheck),Bash(pnpm depcruise),Bash(pnpm lint),Bash(pnpm lint:fix),Bash(pnpm test:mutation),Bash(node scripts/ci/check-tdd-history.mjs *),Bash(git status),Bash(git diff *),Bash(git log *),Bash(git add *),Bash(git commit -m *),Bash(git reset --soft HEAD~1),Bash(./scripts/finish-story.sh),Bash(gh issue view *),Bash(gh pr view *)"
+
+      - name: Check the story was pushed with its PR
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          BRANCH: ${{ steps.branch.outputs.name }}
+        run: |
+          git fetch --quiet origin "$BRANCH" || { echo "::error::The branch was never pushed: scripts/finish-story.sh did not succeed."; exit 1; }
+          if [ "$(git rev-parse HEAD)" != "$(git rev-parse "origin/$BRANCH")" ]; then
+            echo "::error::Commits were made but not pushed: scripts/finish-story.sh did not succeed."
+            exit 1
+          fi
+          gh pr view "$BRANCH" --repo "$GITHUB_REPOSITORY" --json url -q .url
+
+      - name: Ping the maintainer
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MAINTAINER: ${{ vars.MAINTAINER }}
+        run: |
+          gh issue edit "$ISSUE" --repo "$GITHUB_REPOSITORY" --add-label agent:blocked
+          gh issue comment "$ISSUE" --repo "$GITHUB_REPOSITORY" --body "@$MAINTAINER ⚠️ The developer could not finish this story: $RUN_URL. To retry, remove \`agent:blocked\`, then remove and set \`ready\` again."

@@ -69,12 +69,16 @@ pnpm lint              # Biome (pnpm lint:fix to fix)
 ## Workflow and human gates
 
 1. **planner** creates `story` issues → the human sets `ready`.
-2. **developer** (local only, `./scripts/agent.sh developer <issue>`) runs the
+2. **developer** starts in CI when the human sets `ready` (`agent-developer.yml`;
+   locally: `./scripts/agent.sh developer <issue>`). It runs the
    TDD loop, one test case at a time and one commit per red (`test(…)`),
    green (`feat(…)`) and refactor (`refactor(…)`) step; when the story is
    done, `scripts/finish-story.sh` checks it, pushes and opens the PR →
-   **reviewer** runs pr-triage first (see below), then comments (CI). The human requests review fixes with a `/fix`
-   comment on the PR (developer in CI, same loop, same single push).
+   **reviewer** runs pr-triage first (see below), comments, and returns a
+   verdict (CI). "Changes needed" on an `AGENT_REVIEW` PR sends it back to the
+   developer (`agent-fix.yml`, at most 2 rounds); anything else labels the PR
+   `awaiting-human` and mentions the human, who can still request fixes with a
+   `/fix` comment (developer in CI, same loop, same single push).
 3. The human approves and merges. Agents never merge.
 
 ## Code review: triage first
