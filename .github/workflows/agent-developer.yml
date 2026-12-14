@@ -72,6 +72,7 @@ jobs:
           git config user.email "${{ steps.app.outputs.app-slug }}[bot]@users.noreply.github.com"
 
       - name: Agent developer
+        id: developer
         uses: anthropics/claude-code-action@v1
         env:
           GH_TOKEN: ${{ steps.app.outputs.token }}
@@ -86,6 +87,14 @@ jobs:
             --agent developer
             --max-turns 200
             --allowedTools "Read,Glob,Grep,Edit,Write,Bash(pnpm test),Bash(pnpm test *),Bash(pnpm exec vitest *),Bash(pnpm typecheck),Bash(pnpm depcruise),Bash(pnpm lint),Bash(pnpm lint:fix),Bash(pnpm test:mutation),Bash(node scripts/ci/check-tdd-history.mjs *),Bash(git status),Bash(git diff *),Bash(git log *),Bash(git add *),Bash(git commit -m *),Bash(git reset --soft HEAD~1),Bash(./scripts/finish-story.sh),Bash(gh issue view *),Bash(gh pr view *)"
+
+      - name: Keep the developer transcript
+        if: always() && steps.developer.outputs.execution_file != ''
+        uses: actions/upload-artifact@v7
+        with:
+          name: developer-transcript
+          path: ${{ steps.developer.outputs.execution_file }}
+          retention-days: 14
 
       - name: Check the story was pushed with its PR
         env:

@@ -77,8 +77,9 @@ pnpm lint              # Biome (pnpm lint:fix to fix)
    **reviewer** runs pr-triage first (see below), comments, and returns a
    verdict (CI). "Changes needed" on an `AGENT_REVIEW` PR sends it back to the
    developer (`agent-fix.yml`, at most 2 rounds); anything else labels the PR
-   `awaiting-human` and mentions the human, who can still request fixes with a
-   `/fix` comment (developer in CI, same loop, same single push).
+   `awaiting-human` and mentions the human, who can still request fixes by
+   submitting a "Request changes" review (developer in CI, same loop, same
+   single push).
 3. The human approves and merges. Agents never merge.
 
 ## Code review: triage first
