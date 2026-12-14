@@ -33,21 +33,21 @@ export class DevUsers {
       const parts = entry.split('=').map((part) => part.trim());
       const [name, token] = parts;
       if (parts.length !== 2 || !name || !token) {
-        throw new DevUsersMalformedError(`Malformed DEV_USERS entry: ${entry}`);
+        throw new DevUsersMalformedError('Malformed DEV_USERS entry: expected name=token');
       }
       return { name, token };
     });
     const seenNames = new Set<string>();
     for (const { name } of users) {
       if (seenNames.has(name)) {
-        throw new DevUsersDuplicateUserError(`Duplicate DEV_USERS user: ${name}`);
+        throw new DevUsersDuplicateUserError('Duplicate DEV_USERS user');
       }
       seenNames.add(name);
     }
     const seenTokens = new Set<string>();
     for (const { token } of users) {
       if (seenTokens.has(token)) {
-        throw new DevUsersDuplicateTokenError(`Duplicate DEV_USERS token: ${token}`);
+        throw new DevUsersDuplicateTokenError('Duplicate DEV_USERS token');
       }
       seenTokens.add(token);
     }
