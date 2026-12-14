@@ -83,22 +83,27 @@ export const buildTravelJournalHttpApp = ({
     )
       return reply.status(400).send({ code: 'INVALID_REQUEST' });
     const [south, west, north, east] = values as [number, number, number, number];
-    const spots = await listMySpotsInArea.execute({
-      ownerId: request.user.userId,
-      south,
-      west,
-      north,
-      east,
-    });
-    return spots.map((spot) => ({
-      id: spot.id,
-      name: spot.name.value,
-      latitude: spot.location.latitude,
-      longitude: spot.location.longitude,
-      rating: spot.rating.value,
-      recommendation: spot.recommendation?.value ?? null,
-      createdAt: spot.createdAt.toISOString(),
-    }));
+    try {
+      const spots = await listMySpotsInArea.execute({
+        ownerId: request.user.userId,
+        south,
+        west,
+        north,
+        east,
+      });
+      return spots.map((spot) => ({
+        id: spot.id,
+        name: spot.name.value,
+        latitude: spot.location.latitude,
+        longitude: spot.location.longitude,
+        rating: spot.rating.value,
+        recommendation: spot.recommendation?.value ?? null,
+        createdAt: spot.createdAt.toISOString(),
+      }));
+    } catch (error) {
+      if (error instanceof DomainError) return reply.status(400).send({ code: error.code });
+      throw error;
+    }
   });
 
   return app;
