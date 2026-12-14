@@ -12,4 +12,16 @@ describe('DevUsersTokenVerifier', () => {
     expect(await sut.verify('tokA')).toEqual({ userId: 'alice' });
     expect(await sut.verify('tokB')).toEqual({ userId: 'bob' });
   });
+
+  it.each(['unknown', '', 'TOKA'])(
+    'AC8 — resolves null for an invalid token (%j)',
+    async (token) => {
+      // Given the verifier built from alice=tokA,bob=tokB
+      const sut = verifier();
+      // When
+      const result = await sut.verify(token);
+      // Then
+      expect(result).toBeNull();
+    },
+  );
 });
