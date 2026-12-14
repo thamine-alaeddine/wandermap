@@ -85,6 +85,87 @@ describe('GET /me/spots', () => {
     ]);
   });
 
+  it('AC1 — returns the newest spots first', async () => {
+    // Given
+    const { get, spots } = setUp();
+    const at = (minutes: number) => new Date(CREATED_AT.getTime() + minutes * 60_000);
+    await spots.save(aSpot({ id: 'old', ownerId: ALICE, location: INSIDE, createdAt: at(0) }));
+    await spots.save(aSpot({ id: 'new', ownerId: ALICE, location: INSIDE, createdAt: at(5) }));
+    // When
+    const response = await get();
+    // Then
+    expect(response.json().map((spot: { id: string }) => spot.id)).toEqual(['new', 'old']);
+  });
+
+  it('AC2 — never returns another user’s spots', async () => {
+    // Given
+    const { get, spots } = setUp();
+    await spots.save(aSpot({ id: 'mine', ownerId: ALICE, location: INSIDE }));
+    await spots.save(aSpot({ id: 'theirs', ownerId: BOB, location: INSIDE }));
+    // When
+    const response = await get();
+    // Then
+    expect(response.json().map((spot: { id: string }) => spot.id)).toEqual(['mine']);
+  });
+
+  it('AC3 — answers 401 without a token', async () => {
+    // Given
+    const { get } = setUp();
+    // When
+    const response = await get(`bbox=${BBOX}`, null);
+    // Then
+    expect(response.statusCode).toBe(401);
+    expect(response.json()).toEqual({ code: 'UNAUTHORIZED' });
+  });
+
+  it('AC3 — answers 401 with an invalid token', async () => {
+    // Given
+    const { get } = setUp();
+    // When
+    const response = await get(`bbox=${BBOX}`, 'Bearer nope');
+    // Then
+    expect(response.statusCode).toBe(401);
+  });
+
+  it('AC5 — rejects out-of-range values with INVALID_BOUNDING_BOX', async () => {
+    // Given
+    const { get } = setUp();
+    // When
+    const response = await get('bbox=-10,-30,90.000001,40');
+    // Then
+    expect(response.statusCode).toBe(400);
+    expect(response.json()).toEqual({ code: 'INVALID_BOUNDING_BOX' });
+  });
+
+  it('AC6 — returns spots on both sides of the antimeridian', async () => {
+    // Given
+    const { get, spots } = setUp();
+    await spots.save(aSpot({ id: 'east', ownerId: ALICE, location: Location.create(0, 175) }));
+    await spots.save(aSpot({ id: 'west', ownerId: ALICE, location: Location.create(0, -175) }));
+    await spots.save(aSpot({ id: 'far', ownerId: ALICE, location: Location.create(0, 0) }));
+    // When
+    const response = await get('bbox=-10,170,10,-170');
+    // Then
+    expect(
+      response
+        .json()
+        .map((spot: { id: string }) => spot.id)
+        .sort(),
+    ).toEqual(['east', 'west']);
+  });
+
+  it('AC7 — caps the response at 500 items', async () => {
+    // Given
+    const { get, spots } = setUp();
+    for (let i = 0; i < 501; i += 1) {
+      await spots.save(aSpot({ ownerId: ALICE, location: INSIDE }));
+    }
+    // When
+    const response = await get();
+    // Then
+    expect(response.json()).toHaveLength(500);
+  });
+
   it('AC4 — rejects a missing bbox with INVALID_REQUEST', async () => {
     // Given
     const { get } = setUp();
