@@ -8,6 +8,10 @@ export class DevUsersMalformedError extends DomainError {
   readonly code = 'DEV_USERS_MALFORMED';
 }
 
+export class DevUsersDuplicateTokenError extends DomainError {
+  readonly code = 'DEV_USERS_DUPLICATE_TOKEN';
+}
+
 export interface DevUser {
   readonly name: string;
   readonly token: string;
@@ -29,6 +33,13 @@ export class DevUsers {
       }
       return { name, token };
     });
+    const seenTokens = new Set<string>();
+    for (const { token } of users) {
+      if (seenTokens.has(token)) {
+        throw new DevUsersDuplicateTokenError(`Duplicate DEV_USERS token: ${token}`);
+      }
+      seenTokens.add(token);
+    }
     return new DevUsers(users);
   }
 }
