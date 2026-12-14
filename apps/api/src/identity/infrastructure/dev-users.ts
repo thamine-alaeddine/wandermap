@@ -4,6 +4,10 @@ export class DevUsersEmptyError extends DomainError {
   readonly code = 'DEV_USERS_EMPTY';
 }
 
+export class DevUsersMalformedError extends DomainError {
+  readonly code = 'DEV_USERS_MALFORMED';
+}
+
 export interface DevUser {
   readonly name: string;
   readonly token: string;
@@ -18,8 +22,12 @@ export class DevUsers {
       throw new DevUsersEmptyError('DEV_USERS is empty');
     }
     const users = raw.split(',').map((entry) => {
-      const [name = '', token = ''] = entry.split('=');
-      return { name: name.trim(), token: token.trim() };
+      const parts = entry.split('=').map((part) => part.trim());
+      const [name, token] = parts;
+      if (parts.length !== 2 || !name || !token) {
+        throw new DevUsersMalformedError(`Malformed DEV_USERS entry: ${entry}`);
+      }
+      return { name, token };
     });
     return new DevUsers(users);
   }
