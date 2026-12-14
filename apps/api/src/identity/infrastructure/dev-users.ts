@@ -12,6 +12,10 @@ export class DevUsersDuplicateTokenError extends DomainError {
   readonly code = 'DEV_USERS_DUPLICATE_TOKEN';
 }
 
+export class DevUsersDuplicateUserError extends DomainError {
+  readonly code = 'DEV_USERS_DUPLICATE_USER';
+}
+
 export interface DevUser {
   readonly name: string;
   readonly token: string;
@@ -33,6 +37,13 @@ export class DevUsers {
       }
       return { name, token };
     });
+    const seenNames = new Set<string>();
+    for (const { name } of users) {
+      if (seenNames.has(name)) {
+        throw new DevUsersDuplicateUserError(`Duplicate DEV_USERS user: ${name}`);
+      }
+      seenNames.add(name);
+    }
     const seenTokens = new Set<string>();
     for (const { token } of users) {
       if (seenTokens.has(token)) {
