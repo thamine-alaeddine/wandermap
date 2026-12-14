@@ -15,4 +15,13 @@ describe('DevUsers.parse', () => {
     // Then
     expect(devUsers.users).toEqual(ALICE_AND_BOB);
   });
+
+  it('AC2 — trims names and tokens', () => {
+    // Given
+    const raw = ' alice = tokA , bob=tokB ';
+    // When
+    const devUsers = DevUsers.parse(raw);
+    // Then
+    expect(devUsers.users).toEqual(ALICE_AND_BOB);
+  });
 });
