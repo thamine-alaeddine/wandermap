@@ -55,4 +55,14 @@ describe('DevUsers.parse', () => {
     expect(parse).toThrow(DevUsersDuplicateTokenError);
     expect(parse).toThrow(expect.objectContaining({ code: 'DEV_USERS_DUPLICATE_TOKEN' }));
   });
+
+  it('AC6 — rejects the same user twice', () => {
+    // Given
+    const raw = 'alice=t1,alice=t2';
+    // When
+    const parse = () => DevUsers.parse(raw);
+    // Then
+    expect(parse).toThrow(DevUsersDuplicateUserError);
+    expect(parse).toThrow(expect.objectContaining({ code: 'DEV_USERS_DUPLICATE_USER' }));
+  });
 });
