@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DevUsers, DevUsersEmptyError, DevUsersMalformedError } from './dev-users.js';
+import { DevUsers, DevUsersEmptyError, DevUsersMalformedError, DevUsersDuplicateTokenError, DevUsersDuplicateUserError } from './dev-users.js';
 
 const ALICE_AND_BOB = [
   { name: 'alice', token: 'tokA' },
@@ -45,4 +45,14 @@ describe('DevUsers.parse', () => {
       expect(parse).toThrow(expect.objectContaining({ code: 'DEV_USERS_MALFORMED' }));
     },
   );
+
+  it('AC5 — rejects the same token for two users', () => {
+    // Given
+    const raw = 'alice=t,bob=t';
+    // When
+    const parse = () => DevUsers.parse(raw);
+    // Then
+    expect(parse).toThrow(DevUsersDuplicateTokenError);
+    expect(parse).toThrow(expect.objectContaining({ code: 'DEV_USERS_DUPLICATE_TOKEN' }));
+  });
 });
