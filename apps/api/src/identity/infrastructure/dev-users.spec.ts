@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { DevUsers, DevUsersEmptyError, DevUsersMalformedError, DevUsersDuplicateTokenError, DevUsersDuplicateUserError } from './dev-users.js';
+import { DomainError } from '../../shared-kernel/domain-error.js';
+import {
+  DevUsers,
+  DevUsersDuplicateTokenError,
+  DevUsersDuplicateUserError,
+  DevUsersEmptyError,
+  DevUsersMalformedError,
+} from './dev-users.js';
 
 const ALICE_AND_BOB = [
   { name: 'alice', token: 'tokA' },
@@ -64,5 +71,19 @@ describe('DevUsers.parse', () => {
     // Then
     expect(parse).toThrow(DevUsersDuplicateUserError);
     expect(parse).toThrow(expect.objectContaining({ code: 'DEV_USERS_DUPLICATE_USER' }));
+  });
+
+  it.each([
+    'alice=SECRET1,bob=SECRET1',
+    'alice=SECRET1,alice=SECRET2',
+    'alice=SECRET1=SECRET2',
+    'alice=SECRET1,bob',
+  ])('AC9 — never leaks a token in the error message (%j)', (raw) => {
+    // Given a configuration that fails to parse
+    // When parsing
+    const parse = () => DevUsers.parse(raw);
+    // Then
+    expect(parse).toThrow(DomainError);
+    expect(parse).not.toThrow(/SECRET/);
   });
 });
