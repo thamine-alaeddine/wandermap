@@ -25,6 +25,10 @@ export interface DevUser {
 export class DevUsers {
   private constructor(readonly users: readonly DevUser[]) {}
 
+  static of(users: readonly DevUser[]): DevUsers {
+    return new DevUsers(users);
+  }
+
   static parse(raw: string | undefined): DevUsers {
     if (raw === undefined || raw.trim() === '') {
       throw new DevUsersEmptyError('DEV_USERS is empty');
