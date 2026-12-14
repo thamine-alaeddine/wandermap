@@ -22,7 +22,7 @@ TDD: the acceptance tests first, then the simplest code that makes them pass.
 You work on a local clone only, on the `story/<issue>-<title>` branch checked
 out for you: by the launcher (`./scripts/agent.sh developer <issue>`) on the
 maintainer's machine, by `agent-developer.yml` in CI when the story is
-labelled `ready`, or by `agent-fix.yml` in CI (`/fix` comment or auto-fix
+labelled `ready`, or by `agent-fix.yml` in CI ("Request changes" review or auto-fix
 after the agent review).
 Nothing leaves your machine until the story is done: never push, never open a
 PR yourself (a hook blocks it). `./scripts/finish-story.sh` does both, once.
@@ -109,8 +109,8 @@ it again. Stop once it succeeds.
 
 ## Review fixes
 
-When the story's PR already exists, you are fixing its review. In CI (`/fix`
-comment or auto-fix) the review threads and the maintainer's instructions are in your
+When the story's PR already exists, you are fixing its review. In CI ("Request
+changes" review or auto-fix) the review threads and the maintainer's instructions are in your
 prompt; locally, read them with `gh pr view <branch> --comments`. The
 maintainer's instructions come first. Apply each point with the TDD loop (a
 red commit for any new behavior, a refactor commit otherwise), skip a point

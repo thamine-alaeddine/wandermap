@@ -107,7 +107,7 @@ jobs:
           elif [ "$TRIAGE" = HUMAN_REVIEW ]; then
             message="pr-triage says HUMAN_REVIEW: please review, starting with the reviewer's summary. $REASON"
           elif [ "$VERDICT" = changes_needed ]; then
-            message="Still $BLOCKING blocking point(s) after $rounds auto-fix round(s): review, then comment \`/fix …\` or fix it yourself. $REASON"
+            message="Still $BLOCKING blocking point(s) after $rounds auto-fix round(s): submit a \"Request changes\" review to send it back to the developer, or fix it yourself. $REASON"
           else
             message="✅ Agent review passed: ready for your approval and merge. $REASON"
           fi

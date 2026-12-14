@@ -134,14 +134,14 @@ pnpm typecheck && pnpm lint && pnpm depcruise && pnpm test && pnpm test:mutation
    at most 2 rounds), then the reviewer runs again. Otherwise the PR gets
    `awaiting-human` and a comment mentions you: ready to merge,
    `HUMAN_REVIEW`, still blocked after 2 rounds, or the fix pushed nothing.
-5. **Fixes**: review the tests with the PR checklist, then comment on the PR:
-   ```
-   /fix apply the reviewer's points, except the naming one
-   ```
+5. **Fixes**: review the tests with the PR checklist, comment the lines to
+   change, then submit the review with **Request changes**; its summary is
+   your instructions (e.g. "apply the reviewer's points, except the naming
+   one"). Other reviews and comments start nothing.
    The developer runs in CI with the unresolved review threads, the latest PR
    comments and your instructions, fixes with new TDD steps and pushes once
    through `finish-story.sh`; the reviewer and CI run again on that push.
-   Resolve the threads you consider done before the next `/fix`. You can also
+   Resolve the threads you consider done before the next review. You can also
    relaunch `./scripts/agent.sh developer 12` to fix locally.
 6. **Gate 2**: approve and merge.
 
@@ -151,7 +151,7 @@ pnpm typecheck && pnpm lint && pnpm depcruise && pnpm test && pnpm test:mutation
 .claude/agents/        the 3 roles (prompt + allowed tools + hooks)
 .claude/hooks/         developer guards (one TDD step per commit, no push)
 .github/workflows/     ci, agent-developer (ready label), agent-reviewer,
-                       agent-fix (/fix comments, auto-fix)
+                       agent-fix ("Request changes" reviews, auto-fix)
 scripts/agent.sh       local launcher (planner, developer)
 scripts/finish-story.sh  definition of done, then push and PR
 scripts/ci/            TDD history replay
