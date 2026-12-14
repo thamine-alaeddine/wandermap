@@ -10,7 +10,7 @@ export class DevUsers {
   static parse(raw: string | undefined): DevUsers {
     const users = (raw ?? '').split(',').map((entry) => {
       const [name = '', token = ''] = entry.split('=');
-      return { name, token };
+      return { name: name.trim(), token: token.trim() };
     });
     return new DevUsers(users);
   }
