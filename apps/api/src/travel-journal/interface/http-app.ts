@@ -2,6 +2,7 @@ import Fastify, { type FastifyBaseLogger, type FastifyError } from 'fastify';
 import type { AuthenticatedUser, TokenVerifier } from '../../shared-kernel/authenticated-user.js';
 import { DomainError } from '../../shared-kernel/domain-error.js';
 import type { CreateSpot, CreateSpotInput } from '../application/create-spot.js';
+import type { ListMySpotsInArea } from '../application/list-my-spots-in-area.js';
 import { DuplicateSpotError } from '../domain/duplicate-spot-error.js';
 
 declare module 'fastify' {
@@ -12,12 +13,14 @@ declare module 'fastify' {
 
 export interface TravelJournalHttpDependencies {
   readonly createSpot: CreateSpot;
+  readonly listMySpotsInArea: ListMySpotsInArea;
   readonly tokens: TokenVerifier;
   readonly logger?: FastifyBaseLogger;
 }
 
 export const buildTravelJournalHttpApp = ({
   createSpot,
+  listMySpotsInArea,
   tokens,
   logger,
 }: TravelJournalHttpDependencies) => {
@@ -64,6 +67,41 @@ export const buildTravelJournalHttpApp = ({
         const status = error instanceof DuplicateSpotError ? 409 : 400;
         return reply.status(status).send({ code: error.code });
       }
+      throw error;
+    }
+  });
+
+  app.get('/me/spots', async (request, reply) => {
+    const { bbox } = request.query as { bbox?: string };
+    if (typeof bbox !== 'string') return reply.status(400).send({ code: 'INVALID_REQUEST' });
+    const parts = bbox.split(',');
+    const values = parts.map(Number);
+    if (
+      values.length !== 4 ||
+      !values.every(Number.isFinite) ||
+      parts.some((part) => part.trim() === '')
+    )
+      return reply.status(400).send({ code: 'INVALID_REQUEST' });
+    const [south, west, north, east] = values as [number, number, number, number];
+    try {
+      const spots = await listMySpotsInArea.execute({
+        ownerId: request.user.userId,
+        south,
+        west,
+        north,
+        east,
+      });
+      return spots.map((spot) => ({
+        id: spot.id,
+        name: spot.name.value,
+        latitude: spot.location.latitude,
+        longitude: spot.location.longitude,
+        rating: spot.rating.value,
+        recommendation: spot.recommendation?.value ?? null,
+        createdAt: spot.createdAt.toISOString(),
+      }));
+    } catch (error) {
+      if (error instanceof DomainError) return reply.status(400).send({ code: error.code });
       throw error;
     }
   });
