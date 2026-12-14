@@ -10,6 +10,7 @@ export class DevUsersTokenVerifier implements TokenVerifier {
   }
 
   async verify(token: string): Promise<AuthenticatedUser | null> {
-    return { userId: this.userIdsByToken.get(token) as string };
+    const userId = this.userIdsByToken.get(token);
+    return userId === undefined ? null : { userId };
   }
 }
