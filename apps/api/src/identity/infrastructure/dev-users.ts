@@ -26,6 +26,9 @@ export class DevUsers {
   private constructor(readonly users: readonly DevUser[]) {}
 
   static of(users: readonly DevUser[]): DevUsers {
+    if (users.length === 0) {
+      throw new DevUsersEmptyError('DEV_USERS is empty');
+    }
     const seenNames = new Set<string>();
     for (const { name } of users) {
       if (seenNames.has(name)) {
