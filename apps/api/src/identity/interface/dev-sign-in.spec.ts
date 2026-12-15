@@ -121,6 +121,16 @@ describe('POST /dev/sign-in', () => {
     expect(response.json()).toStrictEqual({ code: 'UNSUPPORTED_MEDIA_TYPE' });
   });
 
+  it('AC6 — answers 413 PAYLOAD_TOO_LARGE for a body over 1 MiB', async () => {
+    // Given a JSON body larger than Fastify's default body limit
+    const { signIn } = setUp();
+    // When
+    const response = await signIn({ username: 'a'.repeat(1024 * 1024 + 1) });
+    // Then
+    expect(response.statusCode).toBe(413);
+    expect(response.json()).toStrictEqual({ code: 'PAYLOAD_TOO_LARGE' });
+  });
+
   it.each([
     ['200', { username: 'alice' }, 'application/json'],
     ['404', { username: 'carol' }, 'application/json'],
