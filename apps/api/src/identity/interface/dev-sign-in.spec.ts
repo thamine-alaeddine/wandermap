@@ -107,4 +107,14 @@ describe('POST /dev/sign-in', () => {
     expect(response.statusCode).toBe(400);
     expect(response.json()).toStrictEqual({ code: 'INVALID_REQUEST' });
   });
+
+  it('AC7 — answers 415 UNSUPPORTED_MEDIA_TYPE for a non-JSON content type', async () => {
+    // Given alice and bob declared
+    const { raw } = setUp();
+    // When
+    const response = await raw('username=alice', 'text/plain');
+    // Then
+    expect(response.statusCode).toBe(415);
+    expect(response.json()).toStrictEqual({ code: 'UNSUPPORTED_MEDIA_TYPE' });
+  });
 });
