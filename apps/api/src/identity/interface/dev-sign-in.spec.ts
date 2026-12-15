@@ -62,15 +62,18 @@ describe('POST /dev/sign-in', () => {
     expect(response.json()).toStrictEqual({ token: 'tokB' });
   });
 
-  it.each(['Alice', ' alice ', 'ALICE'])('AC4 — answers 404 for %j (exact match only)', async (username) => {
-    // Given alice and bob declared
-    const { signIn } = setUp();
-    // When
-    const response = await signIn({ username });
-    // Then
-    expect(response.statusCode).toBe(404);
-    expect(response.json()).toStrictEqual({ code: 'UNKNOWN_USER' });
-  });
+  it.each(['Alice', ' alice ', 'ALICE'])(
+    'AC4 — answers 404 for %j (exact match only)',
+    async (username) => {
+      // Given alice and bob declared
+      const { signIn } = setUp();
+      // When
+      const response = await signIn({ username });
+      // Then
+      expect(response.statusCode).toBe(404);
+      expect(response.json()).toStrictEqual({ code: 'UNKNOWN_USER' });
+    },
+  );
 
   it('AC5 — answers 404 UNKNOWN_USER for an empty username', async () => {
     // Given alice and bob declared
