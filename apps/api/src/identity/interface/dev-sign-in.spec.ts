@@ -141,4 +141,14 @@ describe('POST /dev/sign-in', () => {
     expect(response.headers.authorization).toBeUndefined();
     expect(response.statusCode).toBe(200);
   });
+
+  it('AC9 — the returned token resolves to the user with the token verifier', async () => {
+    // Given a token obtained by signing in as alice
+    const { signIn } = setUp();
+    const { token } = (await signIn({ username: 'alice' })).json();
+    // When verified by the verifier built from the same users
+    const user = await new DevUsersTokenVerifier(devUsers).verify(token);
+    // Then
+    expect(user).toStrictEqual({ userId: 'alice' });
+  });
 });
