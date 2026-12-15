@@ -1,3 +1,4 @@
+import type { FastifyBaseLogger } from 'fastify';
 import { afterEach, describe, expect, it } from 'vitest';
 import { DevUsers } from '../infrastructure/dev-users.js';
 import { DevUsersTokenVerifier } from '../infrastructure/dev-users-token-verifier.js';
@@ -129,6 +130,42 @@ describe('POST /dev/sign-in', () => {
     // Then
     expect(response.statusCode).toBe(413);
     expect(response.json()).toStrictEqual({ code: 'PAYLOAD_TOO_LARGE' });
+  });
+
+  it('AC6 — logs an unexpected error server-side without returning it', async () => {
+    // Given a logger that records its error entries and users that fail to load
+    const logged: unknown[] = [];
+    const logger: FastifyBaseLogger = {
+      level: 'info',
+      silent: () => {},
+      info: () => {},
+      debug: () => {},
+      trace: () => {},
+      warn: () => {},
+      fatal: () => {},
+      error: (...entry: unknown[]) => {
+        logged.push(entry);
+      },
+      child: () => logger,
+    };
+    const failingUsers = {
+      get users(): never {
+        throw new Error('boom');
+      },
+    } as unknown as DevUsers;
+    const app = buildDevSignInApp({ devUsers: failingUsers, logger });
+    apps.push(app);
+    // When
+    const response = await app.inject({
+      method: 'POST',
+      url: '/dev/sign-in',
+      payload: JSON.stringify({ username: 'alice' }),
+      headers: { 'content-type': 'application/json' },
+    });
+    // Then
+    expect(response.statusCode).toBe(500);
+    expect(response.json()).toStrictEqual({ code: 'INTERNAL_ERROR' });
+    expect(logged).toHaveLength(1);
   });
 
   it.each([
