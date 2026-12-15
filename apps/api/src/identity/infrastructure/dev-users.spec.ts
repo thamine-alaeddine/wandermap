@@ -13,6 +13,18 @@ const ALICE_AND_BOB = [
   { name: 'bob', token: 'tokB' },
 ];
 
+describe('DevUsers.of', () => {
+  it('AC3 — rejects an empty list of users', () => {
+    // Given no users
+    // When building
+    const build = () => DevUsers.of([]);
+    // Then
+    expect(build).toThrow(DevUsersEmptyError);
+    expect(build).toThrow(expect.objectContaining({ code: 'DEV_USERS_EMPTY' }));
+  });
+
+});
+
 describe('DevUsers.parse', () => {
   it('AC1 — parses two users with their tokens', () => {
     // Given
