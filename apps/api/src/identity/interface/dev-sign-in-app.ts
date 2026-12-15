@@ -8,10 +8,11 @@ export interface DevSignInDependencies {
 export const buildDevSignInApp = ({ devUsers }: DevSignInDependencies) => {
   const app = Fastify();
 
-  app.post('/dev/sign-in', async (request) => {
+  app.post('/dev/sign-in', async (request, reply) => {
     const { username } = request.body as { username: string };
     const user = devUsers.users.find((candidate) => candidate.name === username);
-    return { token: user?.token };
+    if (!user) return reply.status(404).send({ code: 'UNKNOWN_USER' });
+    return { token: user.token };
   });
 
   return app;
