@@ -131,4 +131,14 @@ describe('POST /dev/sign-in', () => {
     // Then
     expect(response.headers['cache-control']).toBe('no-store');
   });
+
+  it('AC8 — answers 200 without an Authorization header', async () => {
+    // Given no Authorization header
+    const { signIn } = setUp();
+    // When
+    const response = await signIn({ username: 'alice' });
+    // Then
+    expect(response.headers.authorization).toBeUndefined();
+    expect(response.statusCode).toBe(200);
+  });
 });
