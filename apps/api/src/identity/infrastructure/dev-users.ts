@@ -21,6 +21,9 @@ export interface DevUser {
   readonly token: string;
 }
 
+const isWellFormed = (value: string): boolean =>
+  value !== '' && value === value.trim() && !/[=,]/.test(value);
+
 /** Parsed `DEV_USERS` configuration: `name=token` pairs separated by commas. */
 export class DevUsers {
   private constructor(readonly users: readonly DevUser[]) {}
@@ -28,6 +31,11 @@ export class DevUsers {
   static of(users: readonly DevUser[]): DevUsers {
     if (users.length === 0) {
       throw new DevUsersEmptyError('DEV_USERS is empty');
+    }
+    for (const { name, token } of users) {
+      if (!isWellFormed(name) || !isWellFormed(token)) {
+        throw new DevUsersMalformedError('Malformed DEV_USERS entry: expected name=token');
+      }
     }
     const seenNames = new Set<string>();
     for (const { name } of users) {
