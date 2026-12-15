@@ -23,6 +23,22 @@ describe('DevUsers.of', () => {
     expect(build).toThrow(expect.objectContaining({ code: 'DEV_USERS_EMPTY' }));
   });
 
+  it.each([
+    { name: '', token: 'tok' },
+    { name: 'alice', token: '' },
+    { name: ' alice', token: 'tok' },
+    { name: 'alice', token: 'tok ' },
+    { name: 'a=b', token: 'tok' },
+    { name: 'alice', token: 'a,b' },
+    { name: 'alice', token: 'a=b' },
+  ])('AC4 — rejects a malformed user (%j)', (user) => {
+    // Given a user with an empty, untrimmed or separator-containing field
+    // When building
+    const build = () => DevUsers.of([user]);
+    // Then
+    expect(build).toThrow(DevUsersMalformedError);
+    expect(build).toThrow(expect.objectContaining({ code: 'DEV_USERS_MALFORMED' }));
+  });
 });
 
 describe('DevUsers.parse', () => {
