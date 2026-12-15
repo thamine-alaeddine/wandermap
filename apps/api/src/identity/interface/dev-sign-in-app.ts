@@ -7,9 +7,13 @@ export interface DevSignInDependencies {
 
 export const buildDevSignInApp = ({ devUsers }: DevSignInDependencies) => {
   const app = Fastify();
+  app.removeContentTypeParser('text/plain');
 
   app.setErrorHandler((error: FastifyError, request, reply) => {
     if (error.statusCode === 400) return reply.status(400).send({ code: 'INVALID_REQUEST' });
+    if (error.statusCode === 415) {
+      return reply.status(415).send({ code: 'UNSUPPORTED_MEDIA_TYPE' });
+    }
     request.log.error(error);
     return reply.status(500).send({ code: 'INTERNAL_ERROR' });
   });
