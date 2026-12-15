@@ -81,4 +81,20 @@ describe('POST /dev/sign-in', () => {
     expect(response.statusCode).toBe(404);
     expect(response.json()).toStrictEqual({ code: 'UNKNOWN_USER' });
   });
+
+  it.each([
+    ['missing username', {}],
+    ['number', { username: 1 }],
+    ['null', { username: null }],
+    ['array', { username: ['alice'] }],
+    ['null body', null],
+  ])('AC6 — answers 400 INVALID_REQUEST for %s', async (_label, payload) => {
+    // Given alice and bob declared
+    const { signIn } = setUp();
+    // When
+    const response = await signIn(payload);
+    // Then
+    expect(response.statusCode).toBe(400);
+    expect(response.json()).toStrictEqual({ code: 'INVALID_REQUEST' });
+  });
 });
