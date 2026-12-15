@@ -18,6 +18,9 @@ export const buildDevSignInApp = ({ devUsers }: DevSignInDependencies) => {
     if (error.statusCode === 415) {
       return reply.status(415).send({ code: 'UNSUPPORTED_MEDIA_TYPE' });
     }
+    if (error.statusCode === 413) {
+      return reply.status(413).send({ code: 'PAYLOAD_TOO_LARGE' });
+    }
     request.log.error(error);
     return reply.status(500).send({ code: 'INTERNAL_ERROR' });
   });
