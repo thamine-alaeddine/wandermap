@@ -97,4 +97,14 @@ describe('POST /dev/sign-in', () => {
     expect(response.statusCode).toBe(400);
     expect(response.json()).toStrictEqual({ code: 'INVALID_REQUEST' });
   });
+
+  it('AC6 — answers 400 INVALID_REQUEST for a non-JSON body', async () => {
+    // Given a JSON content type with a malformed body
+    const { raw } = setUp();
+    // When
+    const response = await raw('{not json', 'application/json');
+    // Then
+    expect(response.statusCode).toBe(400);
+    expect(response.json()).toStrictEqual({ code: 'INVALID_REQUEST' });
+  });
 });
