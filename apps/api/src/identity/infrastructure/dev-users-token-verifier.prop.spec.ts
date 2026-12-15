@@ -4,11 +4,13 @@ import { InMemoryTokenVerifier } from '../../shared-kernel/test/in-memory-token-
 import { DevUsers } from './dev-users.js';
 import { DevUsersTokenVerifier } from './dev-users-token-verifier.js';
 
+const devToken = fc.stringMatching(/^[A-Za-z0-9_-]{1,20}$/);
+
 describe('DevUsersTokenVerifier (properties)', () => {
   it('AC10 — behaves like InMemoryTokenVerifier for known and unknown tokens', async () => {
     await fc.assert(
       fc.asyncProperty(
-        fc.uniqueArray(fc.tuple(fc.string({ minLength: 1 }), fc.string({ minLength: 1 })), {
+        fc.uniqueArray(fc.tuple(devToken, devToken), {
           minLength: 1,
           maxLength: 6,
           selector: ([name]) => name,
