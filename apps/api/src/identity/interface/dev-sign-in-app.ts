@@ -9,6 +9,10 @@ export const buildDevSignInApp = ({ devUsers }: DevSignInDependencies) => {
   const app = Fastify();
   app.removeContentTypeParser('text/plain');
 
+  app.addHook('onRequest', async (_request, reply) => {
+    reply.header('cache-control', 'no-store');
+  });
+
   app.setErrorHandler((error: FastifyError, request, reply) => {
     if (error.statusCode === 400) return reply.status(400).send({ code: 'INVALID_REQUEST' });
     if (error.statusCode === 415) {
