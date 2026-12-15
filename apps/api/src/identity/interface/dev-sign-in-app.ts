@@ -1,12 +1,13 @@
-import Fastify, { type FastifyError } from 'fastify';
+import Fastify, { type FastifyBaseLogger, type FastifyError } from 'fastify';
 import type { DevUsers } from '../infrastructure/dev-users.js';
 
 export interface DevSignInDependencies {
   readonly devUsers: DevUsers;
+  readonly logger?: FastifyBaseLogger;
 }
 
-export const buildDevSignInApp = ({ devUsers }: DevSignInDependencies) => {
-  const app = Fastify();
+export const buildDevSignInApp = ({ devUsers, logger }: DevSignInDependencies) => {
+  const app = Fastify(logger ? { loggerInstance: logger } : {});
   app.removeContentTypeParser('text/plain');
 
   app.addHook('onRequest', async (_request, reply) => {
