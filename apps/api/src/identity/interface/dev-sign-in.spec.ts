@@ -41,4 +41,14 @@ describe('POST /dev/sign-in', () => {
     expect(response.statusCode).toBe(200);
     expect(response.json()).toStrictEqual({ token: 'tokA' });
   });
+
+  it('AC3 — answers 404 UNKNOWN_USER for an undeclared username', async () => {
+    // Given alice and bob declared
+    const { signIn } = setUp();
+    // When
+    const response = await signIn({ username: 'carol' });
+    // Then
+    expect(response.statusCode).toBe(404);
+    expect(response.json()).toStrictEqual({ code: 'UNKNOWN_USER' });
+  });
 });
