@@ -1,0 +1,44 @@
+import { afterEach, describe, expect, it } from 'vitest';
+import { DevUsers } from '../infrastructure/dev-users.js';
+import { DevUsersTokenVerifier } from '../infrastructure/dev-users-token-verifier.js';
+import { buildDevSignInApp } from './dev-sign-in-app.js';
+
+const apps: { close(): Promise<unknown> }[] = [];
+
+afterEach(async () => {
+  await Promise.all(apps.splice(0).map((app) => app.close()));
+});
+
+const devUsers = DevUsers.parse('alice=tokA,bob=tokB');
+
+const setUp = () => {
+  const app = buildDevSignInApp({ devUsers });
+  apps.push(app);
+  const signIn = (payload: unknown, headers: Record<string, string> = {}) =>
+    app.inject({
+      method: 'POST',
+      url: '/dev/sign-in',
+      payload: JSON.stringify(payload),
+      headers: { 'content-type': 'application/json', ...headers },
+    });
+  const raw = (payload: string, contentType: string) =>
+    app.inject({
+      method: 'POST',
+      url: '/dev/sign-in',
+      payload,
+      headers: { 'content-type': contentType },
+    });
+  return { signIn, raw };
+};
+
+describe('POST /dev/sign-in', () => {
+  it('AC1 — answers 200 with only alice’s token', async () => {
+    // Given alice and bob declared
+    const { signIn } = setUp();
+    // When
+    const response = await signIn({ username: 'alice' });
+    // Then
+    expect(response.statusCode).toBe(200);
+    expect(response.json()).toStrictEqual({ token: 'tokA' });
+  });
+});
