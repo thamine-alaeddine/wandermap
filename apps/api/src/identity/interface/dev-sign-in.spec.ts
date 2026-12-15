@@ -51,4 +51,14 @@ describe('POST /dev/sign-in', () => {
     expect(response.statusCode).toBe(404);
     expect(response.json()).toStrictEqual({ code: 'UNKNOWN_USER' });
   });
+
+  it('AC2 — answers bob’s token, different from alice’s', async () => {
+    // Given alice and bob declared
+    const { signIn } = setUp();
+    // When
+    const response = await signIn({ username: 'bob' });
+    // Then
+    expect(response.statusCode).toBe(200);
+    expect(response.json()).toStrictEqual({ token: 'tokB' });
+  });
 });
