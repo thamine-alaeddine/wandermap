@@ -117,4 +117,18 @@ describe('POST /dev/sign-in', () => {
     expect(response.statusCode).toBe(415);
     expect(response.json()).toStrictEqual({ code: 'UNSUPPORTED_MEDIA_TYPE' });
   });
+
+  it.each([
+    ['200', { username: 'alice' }, 'application/json'],
+    ['404', { username: 'carol' }, 'application/json'],
+    ['400', {}, 'application/json'],
+    ['415', 'x', 'text/plain'],
+  ])('AC10 — carries Cache-Control: no-store on a %s', async (_status, payload, contentType) => {
+    // Given alice and bob declared
+    const { raw } = setUp();
+    // When
+    const response = await raw(JSON.stringify(payload), contentType);
+    // Then
+    expect(response.headers['cache-control']).toBe('no-store');
+  });
 });
