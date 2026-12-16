@@ -1,5 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { AddressInfo } from 'node:net';
+import type { Writable } from 'node:stream';
+import Fastify from 'fastify';
 import pg from 'pg';
 import { DevUsers } from './identity/infrastructure/dev-users.js';
 import { DevUsersTokenVerifier } from './identity/infrastructure/dev-users-token-verifier.js';
@@ -39,8 +41,17 @@ export interface RunningServer {
   close(): Promise<void>;
 }
 
+export interface StartServerOptions {
+  /** Where the logs go (default: standard output). */
+  readonly logStream?: Writable;
+}
+
+const buildLogger = (stream: Writable | undefined) =>
+  Fastify({ logger: stream ? { stream } : true }).log;
+
 export const startServer = async (
   env: Record<string, string | undefined>,
+  options: StartServerOptions = {},
 ): Promise<RunningServer> => {
   if (env.NODE_ENV === 'production') {
     throw new DevSignInInProductionError('Dev sign-in cannot run with NODE_ENV=production');
@@ -65,6 +76,7 @@ export const startServer = async (
     }),
     listMySpotsInArea: new ListMySpotsInArea({ spots }),
     tokens: new DevUsersTokenVerifier(devUsers),
+    logger: buildLogger(options.logStream),
     publicRoutes: (app) => registerDevSignIn(app, devUsers),
   });
   try {
