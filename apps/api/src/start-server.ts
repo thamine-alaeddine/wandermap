@@ -9,6 +9,7 @@ import { registerDevSignIn } from './identity/interface/dev-sign-in-app.js';
 import { DomainError } from './shared-kernel/domain-error.js';
 import { CreateSpot } from './travel-journal/application/create-spot.js';
 import { ListMySpotsInArea } from './travel-journal/application/list-my-spots-in-area.js';
+import { LogEventPublisher } from './travel-journal/infrastructure/log-event-publisher.js';
 import { migrate } from './travel-journal/infrastructure/migrate.js';
 import { PostgisSpotRepository } from './travel-journal/infrastructure/postgis-spot-repository.js';
 import { buildTravelJournalHttpApp } from './travel-journal/interface/http-app.js';
@@ -77,17 +78,18 @@ export const startServer = async (
     await pool.end();
     throw error;
   }
+  const logger = buildLogger(options.logStream);
   const spots = new PostgisSpotRepository(pool);
   const app = buildTravelJournalHttpApp({
     createSpot: new CreateSpot({
       spots,
-      events: { publish: async () => {} },
+      events: new LogEventPublisher(logger),
       ids: { next: () => randomUUID() },
       clock: { now: () => new Date() },
     }),
     listMySpotsInArea: new ListMySpotsInArea({ spots }),
     tokens: new DevUsersTokenVerifier(devUsers),
-    logger: buildLogger(options.logStream),
+    logger,
     publicRoutes: (app) => registerDevSignIn(app, devUsers),
   });
   try {
