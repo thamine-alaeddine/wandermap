@@ -20,6 +20,7 @@ export const registerDevSignIn = (app: FastifyInstance, devUsers: DevUsers): voi
       if (typeof username !== 'string') return reply.status(400).send({ code: 'INVALID_REQUEST' });
       const user = devUsers.users.find((candidate) => candidate.name === username);
       if (!user) return reply.status(404).send({ code: 'UNKNOWN_USER' });
+      request.log.info({ username }, 'dev sign-in');
       return { token: user.token };
     });
   });
