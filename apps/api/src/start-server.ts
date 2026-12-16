@@ -1,7 +1,14 @@
+import { randomUUID } from 'node:crypto';
+import type { AddressInfo } from 'node:net';
 import pg from 'pg';
 import { DevUsers } from './identity/infrastructure/dev-users.js';
+import { DevUsersTokenVerifier } from './identity/infrastructure/dev-users-token-verifier.js';
 import { DomainError } from './shared-kernel/domain-error.js';
+import { CreateSpot } from './travel-journal/application/create-spot.js';
+import { ListMySpotsInArea } from './travel-journal/application/list-my-spots-in-area.js';
 import { migrate } from './travel-journal/infrastructure/migrate.js';
+import { PostgisSpotRepository } from './travel-journal/infrastructure/postgis-spot-repository.js';
+import { buildTravelJournalHttpApp } from './travel-journal/interface/http-app.js';
 
 export class DevSignInInProductionError extends DomainError {
   readonly code = 'DEV_SIGN_IN_IN_PRODUCTION';
@@ -11,6 +18,7 @@ export class InvalidConfigError extends DomainError {
   readonly code = 'INVALID_CONFIG';
 }
 
+const LOOPBACK = '127.0.0.1';
 const DEFAULT_PORT = 3000;
 const MAX_PORT = 65535;
 
@@ -24,6 +32,7 @@ const parsePort = (raw: string | undefined): number => {
 };
 
 export interface RunningServer {
+  readonly address: { readonly address: string; readonly port: number };
   close(): Promise<void>;
 }
 
@@ -33,9 +42,9 @@ export const startServer = async (
   if (env.NODE_ENV === 'production') {
     throw new DevSignInInProductionError('Dev sign-in cannot run with NODE_ENV=production');
   }
-  DevUsers.parse(env.DEV_USERS);
+  const devUsers = DevUsers.parse(env.DEV_USERS);
   if (!env.DATABASE_URL) throw new InvalidConfigError('DATABASE_URL is required');
-  parsePort(env.PORT);
+  const port = parsePort(env.PORT);
   const pool = new pg.Pool({ connectionString: env.DATABASE_URL });
   try {
     await migrate(pool);
@@ -43,5 +52,29 @@ export const startServer = async (
     await pool.end();
     throw error;
   }
-  return { close: () => pool.end() };
+  const spots = new PostgisSpotRepository(pool);
+  const app = buildTravelJournalHttpApp({
+    createSpot: new CreateSpot({
+      spots,
+      events: { publish: async () => {} },
+      ids: { next: () => randomUUID() },
+      clock: { now: () => new Date() },
+    }),
+    listMySpotsInArea: new ListMySpotsInArea({ spots }),
+    tokens: new DevUsersTokenVerifier(devUsers),
+  });
+  try {
+    await app.listen({ host: LOOPBACK, port });
+  } catch (error) {
+    await pool.end();
+    throw error;
+  }
+  const bound = app.server.address() as AddressInfo;
+  return {
+    address: { address: bound.address, port: bound.port },
+    close: async () => {
+      await app.close();
+      await pool.end();
+    },
+  };
 };
