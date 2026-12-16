@@ -47,15 +47,19 @@ export interface StartServerOptions {
   readonly logStream?: Writable;
 }
 
-/** Logs the request as method and path only: the query string can carry coordinates. */
-const buildLogger = (stream: Writable | undefined) =>
+/**
+ * Logger that records a request as method and path only: the query string can carry coordinates.
+ * pino is only a transitive dependency, so the logger is taken from a Fastify instance
+ * (never listening, nothing to close).
+ */
+const createRedactingLogger = (stream: Writable | undefined) =>
   Fastify({
     logger: {
       ...(stream ? { stream } : {}),
       serializers: {
         req: (request: { method: string; url: string }) => ({
           method: request.method,
-          url: request.url.split('?')[0] ?? '',
+          url: request.url.split('?')[0] as string,
         }),
       },
     },
@@ -71,7 +75,7 @@ export const startServer = async (
   const devUsers = DevUsers.parse(env.DEV_USERS);
   if (!env.DATABASE_URL) throw new InvalidConfigError('DATABASE_URL is required');
   const port = parsePort(env.PORT);
-  const logger = buildLogger(options.logStream);
+  const logger = createRedactingLogger(options.logStream);
   const pool = new pg.Pool({ connectionString: env.DATABASE_URL });
   pool.on('error', (error) => logger.error({ err: error }, 'idle PostgreSQL client error'));
   try {
