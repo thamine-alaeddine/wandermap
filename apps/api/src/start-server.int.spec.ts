@@ -1,4 +1,5 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { LogCapture } from './shared-kernel/test/log-capture.js';
 import { startServer } from './start-server.js';
 import {
   type PostgisTestServer,
@@ -27,8 +28,8 @@ describe('startServer (PostGIS)', () => {
     return { pool, url: pool.options.connectionString as string };
   };
 
-  const start = async (env: Record<string, string | undefined>) => {
-    const server = await startServer(env);
+  const start = async (env: Record<string, string | undefined>, logStream?: LogCapture) => {
+    const server = await startServer(env, logStream ? { logStream } : {});
     running.push(server);
     return server;
   };
@@ -78,11 +79,11 @@ describe('startServer (PostGIS)', () => {
 
     const begin = async () => {
       const { url } = await emptyDatabase();
-      const server = await start({
-        DEV_USERS: 'alice=tokA,bob=tokB',
-        DATABASE_URL: url,
-        PORT: '3993',
-      });
+      const logs = new LogCapture();
+      const server = await start(
+        { DEV_USERS: 'alice=tokA,bob=tokB', DATABASE_URL: url, PORT: '3993' },
+        logs,
+      );
       const base = server.url;
       const signIn = async (username: string) => {
         const response = await fetch(`${base}/dev/sign-in`, {
@@ -104,7 +105,7 @@ describe('startServer (PostGIS)', () => {
         });
         return (await response.json()) as { name: string }[];
       };
-      return { signIn, createSpot, listSpots };
+      return { signIn, createSpot, listSpots, logs };
     };
 
     it('AC8 — bob does not see alice’s spot', async () => {
@@ -116,6 +117,22 @@ describe('startServer (PostGIS)', () => {
       const spots = await listSpots(bob);
       // Then the list is empty
       expect(spots).toEqual([]);
+    });
+
+    it('AC7 — alice creates a spot with her token and lists it', async () => {
+      // Given a started server and alice signed in
+      const { signIn, createSpot, listSpots, logs } = await begin();
+      const token = await signIn('alice');
+      // When she creates a spot, then lists the area
+      const created = await createSpot(token);
+      const spots = await listSpots(token);
+      // Then the spot is created (201) and listed
+      expect(created.status).toBe(201);
+      expect(spots.map((spot) => spot.name)).toEqual(['Chez Paul']);
+      // And the requests are logged
+      expect(logs.entries().filter((entry) => entry.req)).toContainEqual(
+        expect.objectContaining({ req: expect.objectContaining({ method: 'POST' }) }),
+      );
     });
   });
 });
