@@ -1,4 +1,4 @@
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { LogCapture } from './shared-kernel/test/log-capture.js';
 import { startServer } from './start-server.js';
 import {
@@ -56,6 +56,24 @@ describe('startServer (PostGIS)', () => {
     const server = await start({ DEV_USERS: 'alice=tokA', DATABASE_URL: url, PORT: '3992' });
     // Then it is bound to the loopback address
     expect(server.address).toEqual({ address: '127.0.0.1', port: 3992 });
+  });
+
+  it('AC12 — survives an idle PostgreSQL client error and logs it without the URL', async () => {
+    // Given a started server whose pool holds an idle client
+    const { pool, url } = await emptyDatabase();
+    const logs = new LogCapture();
+    await start({ DEV_USERS: 'alice=tokA', DATABASE_URL: url, PORT: '3994' }, logs);
+    // When PostgreSQL kills that idle connection
+    await pool.query(
+      'SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = current_database() AND pid <> pg_backend_pid()',
+    );
+    // Then the error is logged, the process survives, and the URL is not leaked
+    await vi.waitFor(() =>
+      expect(logs.entries()).toContainEqual(
+        expect.objectContaining({ msg: 'idle PostgreSQL client error' }),
+      ),
+    );
+    expect(logs.text()).not.toContain(url);
   });
 
   it('AC4 — listens on 3000 when PORT is unset', async () => {
