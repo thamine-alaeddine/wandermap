@@ -32,4 +32,14 @@ describe('startServer configuration', () => {
       );
     },
   );
+
+  it.each([undefined, ''])('AC3 — refuses a missing DATABASE_URL (%j) naming it', async (url) => {
+    // Given an environment without DATABASE_URL
+    const env = { ...VALID_ENV, DATABASE_URL: url };
+    // When starting
+    const error = (await startServer(env).catch((e: unknown) => e)) as Error;
+    // Then it refuses with INVALID_CONFIG naming the variable
+    expect(error).toMatchObject({ code: 'INVALID_CONFIG' });
+    expect(error.message).toContain('DATABASE_URL');
+  });
 });
