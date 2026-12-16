@@ -56,4 +56,19 @@ describe('startServer (PostGIS)', () => {
     // Then it is bound to the loopback address
     expect(server.address).toEqual({ address: '127.0.0.1', port: 3992 });
   });
+
+  it('AC4 — listens on 3000 when PORT is unset', async () => {
+    // Given a valid environment without PORT
+    const { url } = await emptyDatabase();
+    // When the server starts
+    const server = await start({ DEV_USERS: 'alice=tokA', DATABASE_URL: url });
+    // Then it listens on 3000 and answers
+    expect(server.address.port).toBe(3000);
+    const response = await fetch('http://127.0.0.1:3000/dev/sign-in', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ username: 'alice' }),
+    });
+    expect(await response.json()).toEqual({ token: 'tokA' });
+  });
 });
