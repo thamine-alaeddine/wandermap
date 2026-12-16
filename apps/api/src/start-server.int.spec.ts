@@ -170,5 +170,21 @@ describe('startServer (PostGIS)', () => {
       expect(logs.text()).not.toContain(token);
       expect(logs.text().toLowerCase()).not.toContain('authorization');
     });
+
+    it('AC9 — logs one SpotCreated entry without coordinates', async () => {
+      // Given a started server and alice signed in
+      const { signIn, createSpot, logs } = await begin();
+      const token = await signIn('alice');
+      // When she creates a spot
+      const response = await createSpot(token);
+      const { id } = (await response.json()) as { id: string };
+      // Then exactly one SpotCreated entry is logged, with its identity and no coordinates
+      const created = logs.entries().filter((entry) => entry.type === 'SpotCreated');
+      expect(created).toHaveLength(1);
+      expect(created[0]).toMatchObject({ spotId: id, ownerId: 'alice' });
+      expect(Date.parse(created[0]?.occurredAt as string)).not.toBeNaN();
+      expect(created[0]).not.toHaveProperty('latitude');
+      expect(created[0]).not.toHaveProperty('longitude');
+    });
   });
 });
