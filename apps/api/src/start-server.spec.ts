@@ -1,11 +1,21 @@
 import { describe, expect, it } from 'vitest';
-import { startServer } from './start-server.js';
+import { parsePort, startServer } from './start-server.js';
 
 const VALID_ENV = {
   DEV_USERS: 'alice=tokA,bob=tokB',
   DATABASE_URL: 'postgres://user:pass@127.0.0.1:1/none',
   PORT: '3999',
 };
+
+describe('parsePort', () => {
+  it('AC4 — defaults to 3000 when PORT is unset', () => {
+    // Given no PORT
+    // When parsing it
+    const port = parsePort(undefined);
+    // Then the default is 3000
+    expect(port).toBe(3000);
+  });
+});
 
 describe('startServer configuration', () => {
   it('AC1 — refuses to start in production', async () => {
