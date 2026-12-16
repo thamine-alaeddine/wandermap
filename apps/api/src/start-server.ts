@@ -3,6 +3,7 @@ import type { AddressInfo } from 'node:net';
 import pg from 'pg';
 import { DevUsers } from './identity/infrastructure/dev-users.js';
 import { DevUsersTokenVerifier } from './identity/infrastructure/dev-users-token-verifier.js';
+import { registerDevSignIn } from './identity/interface/dev-sign-in-app.js';
 import { DomainError } from './shared-kernel/domain-error.js';
 import { CreateSpot } from './travel-journal/application/create-spot.js';
 import { ListMySpotsInArea } from './travel-journal/application/list-my-spots-in-area.js';
@@ -62,6 +63,7 @@ export const startServer = async (
     }),
     listMySpotsInArea: new ListMySpotsInArea({ spots }),
     tokens: new DevUsersTokenVerifier(devUsers),
+    publicRoutes: (app) => registerDevSignIn(app, devUsers),
   });
   try {
     await app.listen({ host: LOOPBACK, port });
