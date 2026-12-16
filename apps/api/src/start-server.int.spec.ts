@@ -47,4 +47,13 @@ describe('startServer (PostGIS)', () => {
     running.splice(running.indexOf(first), 1);
     await expect(start(env)).resolves.toBeDefined();
   });
+
+  it('AC6 — listens on 127.0.0.1 only, on the configured port', async () => {
+    // Given a valid environment
+    const { url } = await emptyDatabase();
+    // When the server starts
+    const server = await start({ DEV_USERS: 'alice=tokA', DATABASE_URL: url, PORT: '3992' });
+    // Then it is bound to the loopback address
+    expect(server.address).toEqual({ address: '127.0.0.1', port: 3992 });
+  });
 });
