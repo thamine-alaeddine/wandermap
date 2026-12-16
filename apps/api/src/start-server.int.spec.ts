@@ -105,7 +105,7 @@ describe('startServer (PostGIS)', () => {
         });
         return (await response.json()) as { name: string }[];
       };
-      return { signIn, createSpot, listSpots, logs };
+      return { signIn, createSpot, listSpots, logs, base };
     };
 
     it('AC8 — bob does not see alice’s spot', async () => {
@@ -133,6 +133,26 @@ describe('startServer (PostGIS)', () => {
       expect(logs.entries().filter((entry) => entry.req)).toContainEqual(
         expect.objectContaining({ req: expect.objectContaining({ method: 'POST' }) }),
       );
+    });
+
+    it('AC10 — never logs the bbox, the coordinates, the query string or the body', async () => {
+      // Given alice signed in and logs captured
+      const { signIn, createSpot, logs, base } = await begin();
+      const token = await signIn('alice');
+      // When she lists an area with a precise bbox and creates a spot
+      await fetch(`${base}/me/spots?bbox=12.34567,1.5,13.5,2.5`, {
+        headers: { authorization: `Bearer ${token}` },
+      });
+      await createSpot(token);
+      // Then no log line contains them, and the URL is logged as the path only
+      const text = logs.text();
+      for (const secret of ['12.34567', '48.85661', '2.35222', 'bbox', '?', 'Chez Paul']) {
+        expect(text).not.toContain(secret);
+      }
+      expect(logs.entries().flatMap((entry) => (entry.req ? [entry.req] : []))).toContainEqual({
+        method: 'GET',
+        url: '/me/spots',
+      });
     });
   });
 });
