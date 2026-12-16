@@ -46,8 +46,19 @@ export interface StartServerOptions {
   readonly logStream?: Writable;
 }
 
+/** Logs the request as method and path only: the query string can carry coordinates. */
 const buildLogger = (stream: Writable | undefined) =>
-  Fastify({ logger: stream ? { stream } : true }).log;
+  Fastify({
+    logger: {
+      ...(stream ? { stream } : {}),
+      serializers: {
+        req: (request: { method: string; url: string }) => ({
+          method: request.method,
+          url: request.url.split('?')[0] ?? '',
+        }),
+      },
+    },
+  }).log;
 
 export const startServer = async (
   env: Record<string, string | undefined>,
