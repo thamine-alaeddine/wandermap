@@ -26,7 +26,7 @@ const LOOPBACK = '127.0.0.1';
 const DEFAULT_PORT = 3000;
 const MAX_PORT = 65535;
 
-const parsePort = (raw: string | undefined): number => {
+export const parsePort = (raw: string | undefined): number => {
   if (raw === undefined) return DEFAULT_PORT;
   const port = Number(raw);
   if (!/^\d+$/.test(raw) || port < 1 || port > MAX_PORT) {
