@@ -18,4 +18,18 @@ describe('startServer configuration', () => {
       expect.objectContaining({ code: 'DEV_SIGN_IN_IN_PRODUCTION' }),
     );
   });
+
+  it.each([undefined, '', 'alice', 'alice=a,alice=b'])(
+    'AC2 — refuses a bad DEV_USERS (%j) with the error code of DevUsers',
+    async (devUsers) => {
+      // Given a bad DEV_USERS
+      const env = { ...VALID_ENV, DEV_USERS: devUsers };
+      // When starting
+      const start = startServer(env);
+      // Then it refuses with the DevUsers error code
+      await expect(start).rejects.toThrow(
+        expect.objectContaining({ code: expect.stringMatching(/^DEV_USERS_/) }),
+      );
+    },
+  );
 });
