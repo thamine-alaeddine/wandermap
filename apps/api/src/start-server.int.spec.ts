@@ -71,4 +71,51 @@ describe('startServer (PostGIS)', () => {
     });
     expect(await response.json()).toEqual({ token: 'tokA' });
   });
+
+  describe('with alice and bob declared', () => {
+    const AREA = 'bbox=48,2,49,3';
+    const SPOT = { name: 'Chez Paul', latitude: 48.85661, longitude: 2.35222, rating: 4 };
+
+    const begin = async () => {
+      const { url } = await emptyDatabase();
+      const server = await start({
+        DEV_USERS: 'alice=tokA,bob=tokB',
+        DATABASE_URL: url,
+        PORT: '3993',
+      });
+      const base = server.url;
+      const signIn = async (username: string) => {
+        const response = await fetch(`${base}/dev/sign-in`, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ username }),
+        });
+        return ((await response.json()) as { token: string }).token;
+      };
+      const createSpot = (token: string) =>
+        fetch(`${base}/me/spots`, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
+          body: JSON.stringify(SPOT),
+        });
+      const listSpots = async (token: string) => {
+        const response = await fetch(`${base}/me/spots?${AREA}`, {
+          headers: { authorization: `Bearer ${token}` },
+        });
+        return (await response.json()) as { name: string }[];
+      };
+      return { signIn, createSpot, listSpots };
+    };
+
+    it('AC8 — bob does not see alice’s spot', async () => {
+      // Given alice's spot and bob signed in
+      const { signIn, createSpot, listSpots } = await begin();
+      await createSpot(await signIn('alice'));
+      const bob = await signIn('bob');
+      // When bob lists the same area
+      const spots = await listSpots(bob);
+      // Then the list is empty
+      expect(spots).toEqual([]);
+    });
+  });
 });
