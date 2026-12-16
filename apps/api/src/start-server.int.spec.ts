@@ -154,5 +154,21 @@ describe('startServer (PostGIS)', () => {
         url: '/me/spots',
       });
     });
+
+    it('AC11 — logs the sign-in by username, never a token or the Authorization header', async () => {
+      // Given alice signed in and logs captured
+      const { signIn, createSpot, listSpots, logs } = await begin();
+      const token = await signIn('alice');
+      // When she makes authenticated calls
+      await createSpot(token);
+      await listSpots(token);
+      // Then the sign-in is audited by username
+      expect(logs.entries()).toContainEqual(
+        expect.objectContaining({ msg: 'dev sign-in', username: 'alice' }),
+      );
+      // And no line contains her token or the header
+      expect(logs.text()).not.toContain(token);
+      expect(logs.text().toLowerCase()).not.toContain('authorization');
+    });
   });
 });
