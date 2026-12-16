@@ -42,4 +42,29 @@ describe('startServer configuration', () => {
     expect(error).toMatchObject({ code: 'INVALID_CONFIG' });
     expect(error.message).toContain('DATABASE_URL');
   });
+
+  it.each([
+    { PORT: '0', valid: false },
+    { PORT: '1', valid: true },
+    { PORT: '65535', valid: true },
+    { PORT: '65536', valid: false },
+    { PORT: '-1', valid: false },
+    { PORT: '30.5', valid: false },
+    { PORT: 'abc', valid: false },
+    { PORT: '', valid: false },
+    { PORT: '3000abc', valid: false },
+  ])('AC3 — checks the PORT bounds (%j) naming the variable, never its value', async (port) => {
+    // Given an environment with this PORT
+    const env = { ...VALID_ENV, PORT: port.PORT };
+    // When starting (the database is unreachable)
+    const error = (await startServer(env).catch((e: unknown) => e)) as Error;
+    // Then an invalid PORT is refused with INVALID_CONFIG, naming it but not its value
+    if (port.valid) {
+      expect(error).not.toMatchObject({ code: 'INVALID_CONFIG' });
+    } else {
+      expect(error).toMatchObject({ code: 'INVALID_CONFIG' });
+      expect(error.message).toContain('PORT');
+      if (port.PORT) expect(error.message).not.toContain(port.PORT);
+    }
+  });
 });
