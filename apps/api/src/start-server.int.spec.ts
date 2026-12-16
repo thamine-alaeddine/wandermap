@@ -1,0 +1,50 @@
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { startServer } from './start-server.js';
+import {
+  type PostgisTestServer,
+  startPostgisTestServer,
+} from './travel-journal/test/postgis-test-server.js';
+
+describe('startServer (PostGIS)', () => {
+  let postgis: PostgisTestServer;
+  const running: { close(): Promise<void> }[] = [];
+  let dbCount = 0;
+
+  beforeAll(async () => {
+    postgis = await startPostgisTestServer();
+  }, 120_000);
+
+  afterEach(async () => {
+    await Promise.all(running.splice(0).map((server) => server.close()));
+  });
+
+  afterAll(async () => {
+    await postgis.stop();
+  });
+
+  const emptyDatabase = async () => {
+    const pool = await postgis.emptyDatabase(`server_${dbCount++}`);
+    return { pool, url: pool.options.connectionString as string };
+  };
+
+  const start = async (env: Record<string, string | undefined>) => {
+    const server = await startServer(env);
+    running.push(server);
+    return server;
+  };
+
+  it('AC5 — migrates an empty database, and starts again on the same one', async () => {
+    // Given an empty database
+    const { pool, url } = await emptyDatabase();
+    const env = { DEV_USERS: 'alice=tokA,bob=tokB', DATABASE_URL: url, PORT: '3991' };
+    // When the server starts
+    const first = await start(env);
+    // Then the spot table exists
+    const { rows } = await pool.query(`SELECT to_regclass('spot') AS spot`);
+    expect(rows[0].spot).toBe('spot');
+    // And starting again on the same database succeeds
+    await first.close();
+    running.splice(running.indexOf(first), 1);
+    await expect(start(env)).resolves.toBeDefined();
+  });
+});
