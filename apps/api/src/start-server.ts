@@ -33,6 +33,8 @@ const parsePort = (raw: string | undefined): number => {
 };
 
 export interface RunningServer {
+  /** Base URL of the listening server, e.g. `http://127.0.0.1:3000`. */
+  readonly url: string;
   readonly address: { readonly address: string; readonly port: number };
   close(): Promise<void>;
 }
@@ -74,6 +76,7 @@ export const startServer = async (
   const bound = app.server.address() as AddressInfo;
   return {
     address: { address: bound.address, port: bound.port },
+    url: `http://${bound.address}:${bound.port}`,
     close: async () => {
       await app.close();
       await pool.end();
