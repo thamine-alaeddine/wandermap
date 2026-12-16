@@ -71,14 +71,15 @@ export const startServer = async (
   const devUsers = DevUsers.parse(env.DEV_USERS);
   if (!env.DATABASE_URL) throw new InvalidConfigError('DATABASE_URL is required');
   const port = parsePort(env.PORT);
+  const logger = buildLogger(options.logStream);
   const pool = new pg.Pool({ connectionString: env.DATABASE_URL });
+  pool.on('error', (error) => logger.error({ err: error }, 'idle PostgreSQL client error'));
   try {
     await migrate(pool);
   } catch (error) {
     await pool.end();
     throw error;
   }
-  const logger = buildLogger(options.logStream);
   const spots = new PostgisSpotRepository(pool);
   const app = buildTravelJournalHttpApp({
     createSpot: new CreateSpot({
