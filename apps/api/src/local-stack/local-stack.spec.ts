@@ -63,4 +63,16 @@ describe('local stack', () => {
     // Then it runs docker compose down, without -v
     expect(output).toBe('docker compose down');
   });
+
+  it('AC4 — dev runs the up target first, then pnpm dev', () => {
+    // Given the Makefile
+    // When the dev target is dry-run
+    const lines = run('make', ['-n', 'dev']).split('\n');
+
+    // Then up's commands come before pnpm dev, which is last
+    const upLines = run('make', ['-n', 'up']).split('\n').filter(Boolean);
+    const devLines = lines.filter(Boolean);
+    expect(devLines.slice(0, upLines.length)).toEqual(upLines);
+    expect(devLines.slice(upLines.length)).toEqual(['pnpm dev']);
+  });
 });
