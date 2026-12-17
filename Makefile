@@ -1,4 +1,4 @@
-.PHONY: up down dev
+.PHONY: up down dev check
 
 up:
 	docker compose up -d
@@ -13,3 +13,9 @@ down:
 
 dev: up
 	pnpm dev
+
+check:
+	pnpm lint
+	pnpm depcruise
+	pnpm typecheck
+	pnpm test
