@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { DevUsers } from '../identity/infrastructure/dev-users.js';
 
 const root = fileURLToPath(new URL('../../../../', import.meta.url));
 
@@ -103,5 +104,23 @@ describe('local stack', () => {
 
     // Then dev runs pnpm -r --parallel dev
     expect(pkg.scripts.dev).toBe('pnpm -r --parallel dev');
+  });
+  it('AC8 — .env.example declares the local config and .env stays ignored', () => {
+    // Given the example environment file
+    const env = Object.fromEntries(
+      readFileSync(`${root}.env.example`, 'utf8')
+        .split('\n')
+        .filter((line) => line.includes('=') && !line.startsWith('#'))
+        .map((line) => [line.slice(0, line.indexOf('=')), line.slice(line.indexOf('=') + 1)]),
+    );
+
+    // Then it points at the loopback database and the default port
+    expect(env.DATABASE_URL).toContain('@127.0.0.1:5432/');
+    expect(env.PORT).toBe('3000');
+    // And DEV_USERS parses with alice and bob
+    const users = DevUsers.parse(env.DEV_USERS).users;
+    expect(users.map((u) => u.name)).toEqual(['alice', 'bob']);
+    // And .env is ignored by git
+    expect(() => run('git', ['check-ignore', '.env'])).not.toThrow();
   });
 });
