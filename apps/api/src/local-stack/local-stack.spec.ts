@@ -1,0 +1,43 @@
+import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { describe, expect, it } from 'vitest';
+
+const root = fileURLToPath(new URL('../../../../', import.meta.url));
+
+const run = (command: string, args: string[]): string =>
+  execFileSync(command, args, { cwd: root, encoding: 'utf8' });
+
+interface ComposeConfig {
+  services: Record<
+    string,
+    {
+      image: string;
+      ports?: { host_ip?: string; published?: string; target: number }[];
+      volumes?: { type: string; source: string }[];
+    }
+  >;
+  volumes: Record<string, unknown>;
+}
+
+describe('local stack', () => {
+  it('AC1 — declares one PostGIS service bound to 127.0.0.1:5432 with a named volume', () => {
+    // Given the repo compose file
+    // When the configuration is resolved
+    const config = JSON.parse(
+      run('docker', ['compose', 'config', '--format', 'json']),
+    ) as ComposeConfig;
+
+    // Then a single PostGIS service publishes 5432 on loopback only
+    const services = Object.values(config.services);
+    expect(services).toHaveLength(1);
+    const [postgis] = services;
+    expect(postgis?.image).toContain('postgis');
+    expect(postgis?.ports).toHaveLength(1);
+    expect(postgis?.ports?.[0]?.host_ip).toBe('127.0.0.1');
+    expect(postgis?.ports?.[0]?.published).toBe('5432');
+    // And its data lives in a named volume
+    const volume = postgis?.volumes?.find((v) => v.type === 'volume');
+    expect(volume).toBeDefined();
+    expect(Object.keys(config.volumes)).toContain(volume?.source);
+  });
+});
