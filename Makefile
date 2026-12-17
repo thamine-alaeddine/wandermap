@@ -1,4 +1,4 @@
-.PHONY: up down dev check
+.PHONY: up down dev check reset-db
 
 up:
 	docker compose up -d
@@ -19,3 +19,6 @@ check:
 	pnpm depcruise
 	pnpm typecheck
 	pnpm test
+
+reset-db:
+	docker compose down -v
