@@ -1,10 +1,14 @@
 import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
+import { dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { DevUsers } from '../identity/infrastructure/dev-users.js';
 
-const root = fileURLToPath(new URL('../../../../', import.meta.url));
+// Walk up to the repo root; also works from Stryker's sandbox copy.
+const findRoot = (dir: string): string =>
+  existsSync(`${dir}/docker-compose.yml`) ? `${dir}/` : findRoot(dirname(dir));
+const root = findRoot(dirname(fileURLToPath(import.meta.url)));
 
 const run = (command: string, args: string[]): string =>
   execFileSync(command, args, { cwd: root, encoding: 'utf8' });
