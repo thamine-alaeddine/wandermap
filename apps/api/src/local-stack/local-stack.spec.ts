@@ -75,4 +75,13 @@ describe('local stack', () => {
     expect(devLines.slice(0, upLines.length)).toEqual(upLines);
     expect(devLines.slice(upLines.length)).toEqual(['pnpm dev']);
   });
+
+  it('AC5 — check runs lint, depcruise, typecheck and test in order, without mutation', () => {
+    // Given the Makefile
+    // When the check target is dry-run
+    const lines = run('make', ['-n', 'check']).split('\n').filter(Boolean);
+
+    // Then the four checks run in order and mutation testing is left out
+    expect(lines).toEqual(['pnpm lint', 'pnpm depcruise', 'pnpm typecheck', 'pnpm test']);
+  });
 });
