@@ -1,4 +1,4 @@
-.PHONY: up down
+.PHONY: up down dev
 
 up:
 	docker compose up -d
@@ -10,3 +10,6 @@ up:
 
 down:
 	docker compose down
+
+dev: up
+	pnpm dev
