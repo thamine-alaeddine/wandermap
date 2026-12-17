@@ -84,4 +84,13 @@ describe('local stack', () => {
     // Then the four checks run in order and mutation testing is left out
     expect(lines).toEqual(['pnpm lint', 'pnpm depcruise', 'pnpm typecheck', 'pnpm test']);
   });
+
+  it('AC6 — reset-db removes the compose volumes', () => {
+    // Given the Makefile
+    // When the reset-db target is dry-run
+    const output = run('make', ['-n', 'reset-db']).trim();
+
+    // Then it runs docker compose down -v
+    expect(output).toBe('docker compose down -v');
+  });
 });
