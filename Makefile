@@ -1,4 +1,4 @@
-.PHONY: up
+.PHONY: up down
 
 up:
 	docker compose up -d
@@ -7,3 +7,6 @@ up:
 		sleep 1; \
 	done; \
 	echo "PostGIS not ready after 60s" >&2; exit 1
+
+down:
+	docker compose down
