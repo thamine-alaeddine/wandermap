@@ -54,4 +54,13 @@ describe('local stack', () => {
     expect(wait).toMatch(/seq 1 60|-lt 60|60/);
     expect(wait).toContain('exit 1');
   });
+
+  it('AC3 — down stops compose without removing volumes', () => {
+    // Given the Makefile
+    // When the down target is dry-run
+    const output = run('make', ['-n', 'down']).trim();
+
+    // Then it runs docker compose down, without -v
+    expect(output).toBe('docker compose down');
+  });
 });
