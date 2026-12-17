@@ -1,4 +1,5 @@
 import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
@@ -92,5 +93,15 @@ describe('local stack', () => {
 
     // Then it runs docker compose down -v
     expect(output).toBe('docker compose down -v');
+  });
+
+  it('AC7 — the root dev script runs every workspace dev in parallel', () => {
+    // Given the root package.json
+    const pkg = JSON.parse(readFileSync(`${root}package.json`, 'utf8')) as {
+      scripts: Record<string, string>;
+    };
+
+    // Then dev runs pnpm -r --parallel dev
+    expect(pkg.scripts.dev).toBe('pnpm -r --parallel dev');
   });
 });
