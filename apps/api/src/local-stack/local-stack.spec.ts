@@ -123,4 +123,20 @@ describe('local stack', () => {
     // And .env is ignored by git
     expect(() => run('git', ['check-ignore', '.env'])).not.toThrow();
   });
+
+  it('AC9 — the README lists the run-locally steps in order', () => {
+    // Given the README
+    const readme = readFileSync(`${root}README.md`, 'utf8');
+
+    // When reading its "Run locally" section
+    const section = readme.split('## Run locally')[1]?.split('\n## ')[0] ?? '';
+
+    // Then the steps appear in order
+    const positions = ['.env.example', '.env', 'make dev', 'http://localhost:5173', 'alice'].map(
+      (step) => section.indexOf(step),
+    );
+    expect(positions.every((p) => p >= 0)).toBe(true);
+    expect(positions).toEqual([...positions].sort((a, b) => a - b));
+    expect(section).toContain('bob');
+  });
 });
