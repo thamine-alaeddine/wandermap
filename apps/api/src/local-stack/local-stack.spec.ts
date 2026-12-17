@@ -40,4 +40,18 @@ describe('local stack', () => {
     expect(volume).toBeDefined();
     expect(Object.keys(config.volumes)).toContain(volume?.source);
   });
+
+  it('AC2 — up starts compose then waits for pg_isready with a bounded timeout', () => {
+    // Given the Makefile
+    // When the up target is dry-run
+    const lines = run('make', ['-n', 'up']).split('\n');
+
+    // Then compose starts first
+    expect(lines[0]).toBe('docker compose up -d');
+    // And a bounded wait on pg_isready follows, failing with a non-zero exit
+    const wait = lines.slice(1).join('\n');
+    expect(wait).toContain('pg_isready');
+    expect(wait).toMatch(/seq 1 60|-lt 60|60/);
+    expect(wait).toContain('exit 1');
+  });
 });
