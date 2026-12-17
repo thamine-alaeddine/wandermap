@@ -145,6 +145,16 @@ pnpm typecheck && pnpm lint && pnpm depcruise && pnpm test && pnpm test:mutation
    relaunch `./scripts/agent.sh developer 12` to fix locally.
 6. **Gate 2**: approve and merge.
 
+## Run locally
+
+1. Copy `.env.example` to `.env` and replace the tokens.
+2. Run `make dev` (starts PostGIS with Docker, then the API and the web app).
+3. Open http://localhost:5173
+4. Sign in as alice or bob with the token from your `.env`.
+
+`make down` stops the stack and keeps the data; `make reset-db` also deletes
+it; `make check` runs lint, architecture, types and tests.
+
 ## Structure
 
 ```
