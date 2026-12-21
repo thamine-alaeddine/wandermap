@@ -11,6 +11,7 @@
     "test:mutation": "pnpm -r --if-present test:mutation",
     "typecheck": "pnpm -r --if-present typecheck",
     "depcruise": "depcruise apps --config .dependency-cruiser.cjs",
+    "dev": "pnpm -r --parallel dev",
     "lint": "biome check .",
     "lint:fix": "biome check --write ."
   },
