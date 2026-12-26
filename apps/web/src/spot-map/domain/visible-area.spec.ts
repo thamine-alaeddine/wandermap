@@ -101,4 +101,19 @@ describe('VisibleArea to bounding box', () => {
     expect(create).toThrow(InvalidVisibleAreaError);
     expect(create).toThrow(expect.objectContaining({ code: 'INVALID_VISIBLE_AREA' }));
   });
+
+  it.each([
+    ['south', { south: Number.NaN, west: 0, north: 1, east: 2 }],
+    ['west', { south: 0, west: Number.NEGATIVE_INFINITY, north: 1, east: 2 }],
+    ['north', { south: 0, west: 0, north: Number.POSITIVE_INFINITY, east: 2 }],
+    ['east', { south: 0, west: 0, north: 1, east: Number.NaN }],
+  ])('AC8 — rejects a non-finite %s', (_edge, area) => {
+    // Given an area with one non-finite edge
+
+    // When
+    const create = () => VisibleArea.create(area);
+
+    // Then
+    expect(create).toThrow(InvalidVisibleAreaError);
+  });
 });
