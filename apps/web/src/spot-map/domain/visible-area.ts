@@ -8,7 +8,8 @@ export interface BoundingBox {
 /** Wraps a longitude into (-180, 180]. */
 const wrapEast = (longitude: number): number => 180 - ((((180 - longitude) % 360) + 360) % 360);
 
-const wrapWest = (longitude: number): number => (longitude < -180 ? longitude + 360 : longitude);
+/** Wraps a longitude into [-180, 180). */
+const wrapWest = (longitude: number): number => (((longitude + 180) % 360) + 360) % 360 - 180;
 
 /** Area shown by the map, as reported by the map library. Immutable value object. */
 export class VisibleArea {
