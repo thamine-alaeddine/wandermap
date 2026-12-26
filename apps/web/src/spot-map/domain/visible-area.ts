@@ -19,7 +19,8 @@ const wrapWest = (longitude: number): number => (((longitude + 180) % 360) + 360
 
 const clampLatitude = (latitude: number): number => Math.min(90, Math.max(-90, latitude));
 
-const formatCoordinate = (value: number): string => String(Math.round(value * 1e6) / 1e6);
+/** Rounds to 6 decimals (about 0.1 m), which also absorbs floating-point noise. */
+const round = (value: number): number => Math.round(value * 1e6) / 1e6;
 
 /** Area shown by the map, as reported by the map library. Immutable value object. */
 export class VisibleArea {
@@ -42,12 +43,17 @@ export class VisibleArea {
     if (east - west >= 360) {
       return { south, west: -180, north, east: 180 };
     }
-    return { south, west: wrapWest(west), north, east: wrapEast(east) };
+    return {
+      south: round(south),
+      west: round(wrapWest(west)),
+      north: round(north),
+      east: round(wrapEast(east)),
+    };
   }
 
   /** The `south,west,north,east` value of the bbox query parameter. */
   toQueryValue(): string {
     const { south, west, north, east } = this.toBoundingBox();
-    return [south, west, north, east].map(formatCoordinate).join(',');
+    return [south, west, north, east].map(String).join(',');
   }
 }
