@@ -23,4 +23,15 @@ describe('VisibleArea to bounding box', () => {
     // Then
     expect(bbox).toEqual({ south: 0, west: 175, north: 1, east: -175 });
   });
+
+  it('AC3 — wraps a west edge below -180', () => {
+    // Given
+    const area = VisibleArea.create({ south: 0, west: -190, north: 1, east: -170 });
+
+    // When
+    const bbox = area.toBoundingBox();
+
+    // Then
+    expect(bbox).toEqual({ south: 0, west: 170, north: 1, east: -170 });
+  });
 });
