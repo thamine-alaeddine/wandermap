@@ -1,3 +1,9 @@
+import { DomainError } from './domain-error.js';
+
+export class InvalidVisibleAreaError extends DomainError {
+  readonly code = 'INVALID_VISIBLE_AREA';
+}
+
 export interface BoundingBox {
   readonly south: number;
   readonly west: number;
@@ -20,6 +26,9 @@ export class VisibleArea {
   private constructor(private readonly area: BoundingBox) {}
 
   static create(area: BoundingBox): VisibleArea {
+    if (area.south > area.north) {
+      throw new InvalidVisibleAreaError(`South ${area.south} is above north ${area.north}`);
+    }
     return new VisibleArea(area);
   }
 
