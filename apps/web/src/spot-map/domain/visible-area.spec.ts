@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { VisibleArea } from './visible-area.js';
+import { InvalidVisibleAreaError, VisibleArea } from './visible-area.js';
 
 describe('VisibleArea to bounding box', () => {
   it('AC1 — converts a plain area to the south,west,north,east bbox', () => {
@@ -88,5 +88,17 @@ describe('VisibleArea to bounding box', () => {
 
     // Then
     expect(value).toBe('0.123457,1,1.5,3');
+  });
+
+  it('AC8 — rejects south greater than north', () => {
+    // Given
+    const area = { south: 10, west: 0, north: 9.999, east: 5 };
+
+    // When
+    const create = () => VisibleArea.create(area);
+
+    // Then
+    expect(create).toThrow(InvalidVisibleAreaError);
+    expect(create).toThrow(expect.objectContaining({ code: 'INVALID_VISIBLE_AREA' }));
   });
 });
