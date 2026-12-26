@@ -45,4 +45,15 @@ describe('VisibleArea to bounding box', () => {
     // Then
     expect(bbox).toEqual({ south: 0, west: 5, north: 1, east: 10 });
   });
+
+  it('AC5 — a span of exactly 360 covers the whole world', () => {
+    // Given
+    const area = VisibleArea.create({ south: 0, west: -170, north: 1, east: 190 });
+
+    // When
+    const bbox = area.toBoundingBox();
+
+    // Then
+    expect(bbox).toEqual({ south: 0, west: -180, north: 1, east: 180 });
+  });
 });
