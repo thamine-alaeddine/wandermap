@@ -21,6 +21,9 @@ export class VisibleArea {
 
   toBoundingBox(): BoundingBox {
     const { south, west, north, east } = this.area;
+    if (east - west >= 360) {
+      return { south, west: -180, north, east: 180 };
+    }
     return { south, west: wrapWest(west), north, east: wrapEast(east) };
   }
 }
