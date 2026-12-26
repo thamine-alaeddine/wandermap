@@ -11,6 +11,8 @@ const wrapEast = (longitude: number): number => 180 - ((((180 - longitude) % 360
 /** Wraps a longitude into [-180, 180). */
 const wrapWest = (longitude: number): number => (((longitude + 180) % 360) + 360) % 360 - 180;
 
+const clampLatitude = (latitude: number): number => Math.min(90, Math.max(-90, latitude));
+
 /** Area shown by the map, as reported by the map library. Immutable value object. */
 export class VisibleArea {
   private constructor(private readonly area: BoundingBox) {}
@@ -20,7 +22,9 @@ export class VisibleArea {
   }
 
   toBoundingBox(): BoundingBox {
-    const { south, west, north, east } = this.area;
+    const { west, east } = this.area;
+    const south = clampLatitude(this.area.south);
+    const north = clampLatitude(this.area.north);
     if (east - west >= 360) {
       return { south, west: -180, north, east: 180 };
     }
