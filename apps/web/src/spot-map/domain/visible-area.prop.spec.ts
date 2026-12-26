@@ -4,14 +4,12 @@ import { VisibleArea } from './visible-area.js';
 
 const finite = fc.double({ noNaN: true, noDefaultInfinity: true });
 
-const areaArb = fc
-  .tuple(finite, finite, finite, finite)
-  .map(([a, b, west, east]) => ({
-    south: Math.min(a, b),
-    north: Math.max(a, b),
-    west,
-    east,
-  }));
+const areaArb = fc.tuple(finite, finite, finite, finite).map(([a, b, west, east]) => ({
+  south: Math.min(a, b),
+  north: Math.max(a, b),
+  west,
+  east,
+}));
 
 describe('VisibleArea properties', () => {
   it('AC9 — always yields a bbox accepted by the API rules', () => {

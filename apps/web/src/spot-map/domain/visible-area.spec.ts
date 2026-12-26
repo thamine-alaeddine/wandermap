@@ -81,7 +81,12 @@ describe('VisibleArea to bounding box', () => {
 
   it('AC11 — writes at most 6 decimals', () => {
     // Given
-    const area = VisibleArea.create({ south: 0.12345678, west: 1.0000004, north: 1.5, east: 2.9999996 });
+    const area = VisibleArea.create({
+      south: 0.12345678,
+      west: 1.0000004,
+      north: 1.5,
+      east: 2.9999996,
+    });
 
     // When
     const value = area.toQueryValue();
