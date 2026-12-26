@@ -67,4 +67,15 @@ describe('VisibleArea to bounding box', () => {
     // Then
     expect(bbox).toEqual({ south: -90, west: 0, north: 90, east: 10 });
   });
+
+  it('AC7 — keeps longitude edges of 180 and -180 within range', () => {
+    // Given
+    const area = VisibleArea.create({ south: 0, west: 180, north: 1, east: -180 });
+
+    // When
+    const value = area.toQueryValue();
+
+    // Then
+    expect(value).toBe('0,-180,1,180');
+  });
 });
