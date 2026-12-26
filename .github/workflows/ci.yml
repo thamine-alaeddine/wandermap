@@ -71,9 +71,30 @@ jobs:
           path: apps/*/reports/mutation/
           if-no-files-found: ignore
 
+  e2e:
+    name: End-to-end tests
+    needs: tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: ./.github/actions/setup
+      - run: pnpm --filter @wandermap/web exec playwright install --with-deps chromium
+      - run: cp .env.example .env
+      - run: make up
+      - run: pnpm --filter @wandermap/web test:e2e --forbid-only
+      - if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: e2e-results
+          path: apps/web/test-results/
+          if-no-files-found: ignore
+
   merge-gate:
     name: Merge gate
-    needs: [quality, tests, tdd-history, mutation]
+    needs: [quality, tests, tdd-history, mutation, e2e]
     if: always()
     runs-on: ubuntu-latest
     steps:

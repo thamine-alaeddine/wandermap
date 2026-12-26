@@ -2,7 +2,7 @@
 // Protected file: any change goes through the human (CODEOWNERS).
 
 const SRC = '^apps/([^/]+)/src';
-const NOT_TEST = '\\.spec\\.ts$|/test/|/__fixtures__/';
+const NOT_TEST = '\\.spec\\.tsx?$|/test/|/__fixtures__/';
 
 /** @type {import('dependency-cruiser').IConfiguration} */
 module.exports = {
@@ -38,6 +38,20 @@ module.exports = {
       severity: 'error',
       from: { path: `${SRC}/([^/]+)/`, pathNot: NOT_TEST },
       to: { path: '^apps/$1/src/[^/]+/', pathNot: '^apps/$1/src/($2|shared-kernel)/' },
+    },
+    {
+      name: 'react-only-in-interface',
+      comment: 'React stays in the interface layer and the src/ root files (ADR 0005).',
+      severity: 'error',
+      from: { path: '^apps/web/src/', pathNot: '^apps/web/src/([^/]+/interface/|[^/]+$)' },
+      to: { path: '(^|/)node_modules/(@types/)?react(-dom)?/' },
+    },
+    {
+      name: 'maplibre-only-in-infrastructure',
+      comment: 'The code stays agnostic of the map library (ADR 0005).',
+      severity: 'error',
+      from: { path: '^apps/web/', pathNot: '^apps/web/src/[^/]+/infrastructure/' },
+      to: { path: '(^|/node_modules/)maplibre-gl(/|$)' },
     },
     {
       name: 'no-circular',

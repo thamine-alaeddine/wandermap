@@ -167,6 +167,6 @@ scripts/finish-story.sh  definition of done, then push and PR
 scripts/ci/            TDD history replay
 scripts/lib/           single definition of a "test file"
 apps/api/              Node.js backend (DDD + hexagonal)
-apps/mobile/           React Native app (to be initialized)
+apps/web/              React + Vite web app (split by feature, ADR 0005)
 docs/adr/              architecture decisions
 ```
