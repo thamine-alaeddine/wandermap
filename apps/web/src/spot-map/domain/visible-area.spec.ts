@@ -56,4 +56,15 @@ describe('VisibleArea to bounding box', () => {
     // Then
     expect(bbox).toEqual({ south: 0, west: -180, north: 1, east: 180 });
   });
+
+  it('AC6 — clamps latitudes to -90 and 90', () => {
+    // Given
+    const area = VisibleArea.create({ south: -95, west: 0, north: 95, east: 10 });
+
+    // When
+    const bbox = area.toBoundingBox();
+
+    // Then
+    expect(bbox).toEqual({ south: -90, west: 0, north: 90, east: 10 });
+  });
 });
