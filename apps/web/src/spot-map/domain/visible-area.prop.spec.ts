@@ -2,7 +2,38 @@ import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { VisibleArea } from './visible-area.js';
 
+const finite = fc.double({ noNaN: true, noDefaultInfinity: true });
+
+const areaArb = fc
+  .tuple(finite, finite, finite, finite)
+  .map(([a, b, west, east]) => ({
+    south: Math.min(a, b),
+    north: Math.max(a, b),
+    west,
+    east,
+  }));
+
 describe('VisibleArea properties', () => {
+  it('AC9 — always yields a bbox accepted by the API rules', () => {
+    fc.assert(
+      fc.property(areaArb, (area) => {
+        // Given any finite area with south <= north
+        const visible = VisibleArea.create(area);
+
+        // When
+        const { south, west, north, east } = visible.toBoundingBox();
+
+        // Then
+        expect(west).toBeGreaterThanOrEqual(-180);
+        expect(west).toBeLessThanOrEqual(180);
+        expect(east).toBeGreaterThanOrEqual(-180);
+        expect(east).toBeLessThanOrEqual(180);
+        expect(south).toBeGreaterThanOrEqual(-90);
+        expect(north).toBeLessThanOrEqual(90);
+        expect(south).toBeLessThanOrEqual(north);
+      }),
+    );
+  });
   it('AC10 — shifting west and east by a multiple of 360 yields the same bbox', () => {
     fc.assert(
       fc.property(
