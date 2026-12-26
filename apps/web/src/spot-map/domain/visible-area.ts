@@ -15,7 +15,7 @@ export interface BoundingBox {
 const wrapEast = (longitude: number): number => 180 - ((((180 - longitude) % 360) + 360) % 360);
 
 /** Wraps a longitude into [-180, 180). */
-const wrapWest = (longitude: number): number => (((longitude + 180) % 360) + 360) % 360 - 180;
+const wrapWest = (longitude: number): number => ((((longitude + 180) % 360) + 360) % 360) - 180;
 
 const clampLatitude = (latitude: number): number => Math.min(90, Math.max(-90, latitude));
 
