@@ -7,7 +7,7 @@ quality comes before speed.
 ## Stack
 
 - Backend: Node.js 22 + strict TypeScript, pnpm monorepo (`apps/api`).
-- Mobile: React Native / Expo (`apps/mobile`, to be initialized).
+- Web: React + Vite (`apps/web`), split by feature (ADR 0005).
 - Cloud: AWS (RDS PostgreSQL + PostGIS, S3, Cognito, EventBridge/SQS), IaC with CDK.
 - Tests: Vitest, fast-check (properties), Stryker (mutation), Testcontainers (integration).
 
@@ -48,7 +48,7 @@ Reference examples: `apps/api/src/travel-journal/domain/location.ts` and `rating
 
 ## Tests
 
-- Test files: `*.spec.ts` (unit), `*.prop.spec.ts` (property),
+- Test files: `*.spec.ts` and `*.spec.tsx` (unit), `*.prop.spec.ts` (property),
   `*.int.spec.ts` (integration), `test/` and `__fixtures__/` folders.
 - Each acceptance test name starts with the issue's criterion identifier:
   `it('AC2 — rejects a rating above 5', …)`.
