@@ -34,4 +34,15 @@ describe('VisibleArea to bounding box', () => {
     // Then
     expect(bbox).toEqual({ south: 0, west: 170, north: 1, east: -170 });
   });
+
+  it('AC4 — brings a repeated world copy back to the main world', () => {
+    // Given
+    const area = VisibleArea.create({ south: 0, west: 365, north: 1, east: 370 });
+
+    // When
+    const bbox = area.toBoundingBox();
+
+    // Then
+    expect(bbox).toEqual({ south: 0, west: 5, north: 1, east: 10 });
+  });
 });
