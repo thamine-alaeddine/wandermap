@@ -30,4 +30,10 @@ export class VisibleArea {
     }
     return { south, west: wrapWest(west), north, east: wrapEast(east) };
   }
+
+  /** The `south,west,north,east` value of the bbox query parameter. */
+  toQueryValue(): string {
+    const { south, west, north, east } = this.toBoundingBox();
+    return [south, west, north, east].join(',');
+  }
 }
