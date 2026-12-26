@@ -1,0 +1,28 @@
+import fc from 'fast-check';
+import { describe, expect, it } from 'vitest';
+import { VisibleArea } from './visible-area.js';
+
+describe('VisibleArea properties', () => {
+  it('AC10 — shifting west and east by a multiple of 360 yields the same bbox', () => {
+    fc.assert(
+      fc.property(
+        fc.integer({ min: -180_000, max: 180_000 }),
+        fc.integer({ min: 0, max: 359_999 }),
+        fc.integer({ min: -5, max: 5 }),
+        (west, span, worlds) => {
+          // Given an area of span below 360 and the same area shifted by whole worlds
+          const base = { south: 0, north: 1, west: west / 1000, east: (west + span) / 1000 };
+          const shift = worlds * 360;
+          const shifted = { ...base, west: base.west + shift, east: base.east + shift };
+
+          // When
+          const expected = VisibleArea.create(base).toBoundingBox();
+          const actual = VisibleArea.create(shifted).toBoundingBox();
+
+          // Then
+          expect(actual).toEqual(expected);
+        },
+      ),
+    );
+  });
+});
