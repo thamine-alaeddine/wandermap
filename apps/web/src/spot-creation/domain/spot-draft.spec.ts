@@ -1,5 +1,6 @@
 // @vitest-environment node
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { type DraftFields, SpotDraft } from './spot-draft.js';
@@ -11,11 +12,15 @@ type ContractCase = {
   expected: { valid: true; value: string | number | null } | { valid: false; code: string };
 };
 
+/** Walks up to the repo root; works from the Stryker sandbox too. */
+const findContract = (dir: string): string => {
+  const candidate = join(dir, 'contracts', 'spot-input-cases.json');
+  if (existsSync(candidate)) return candidate;
+  return findContract(dirname(dir));
+};
+
 const cases: ContractCase[] = JSON.parse(
-  readFileSync(
-    fileURLToPath(new URL('../../../../../contracts/spot-input-cases.json', import.meta.url)),
-    'utf8',
-  ),
+  readFileSync(findContract(dirname(fileURLToPath(import.meta.url))), 'utf8'),
 );
 
 const validDraft: DraftFields = {
