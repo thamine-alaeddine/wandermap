@@ -111,6 +111,17 @@ describe('VisibleArea to bounding box', () => {
     expect(value).toBe('-85.051129,-180,85.051129,180');
   });
 
+  it('AC10 — treats a span within rounding distance of 360 as the whole world', () => {
+    // Given a span of 360 - 1e-7, which rounds onto west
+    const area = VisibleArea.create({ south: 0, west: -170, north: 1, east: 189.9999999 });
+
+    // When
+    const bbox = area.toBoundingBox();
+
+    // Then
+    expect(bbox).toEqual({ south: 0, west: -180, north: 1, east: 180 });
+  });
+
   it('AC8 — rejects south greater than north', () => {
     // Given
     const area = { south: 10, west: 0, north: 9.999, east: 5 };
