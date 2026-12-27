@@ -6,7 +6,7 @@ export type DraftFields = {
   longitude: number;
 };
 
-export type DraftField = 'name' | 'rating' | 'recommendation';
+export type DraftField = 'name' | 'rating' | 'recommendation' | 'location';
 
 export type DraftErrors = Partial<Record<DraftField, string>>;
 
@@ -22,6 +22,8 @@ export type SpotDraftResult = { errors: DraftErrors; value?: SpotDraftValue };
 
 const NAME_MAX = 80;
 const RECOMMENDATION_MAX = 1000;
+const LATITUDE_MAX = 90;
+const LONGITUDE_MAX = 180;
 const RATING_MIN = 1;
 const RATING_MAX = 5;
 
@@ -43,6 +45,15 @@ export const SpotDraft = {
     if (length(recommendation) > RECOMMENDATION_MAX) {
       errors.recommendation = 'INVALID_RECOMMENDATION';
     }
+    const { latitude, longitude } = draft;
+    if (
+      !Number.isFinite(latitude) ||
+      Math.abs(latitude) > LATITUDE_MAX ||
+      !Number.isFinite(longitude) ||
+      Math.abs(longitude) > LONGITUDE_MAX
+    ) {
+      errors.location = 'INVALID_LOCATION';
+    }
     if (Object.keys(errors).length > 0) return { errors };
     return {
       errors,
@@ -50,8 +61,8 @@ export const SpotDraft = {
         name,
         rating,
         recommendation: recommendation.trim() === '' ? null : recommendation,
-        latitude: draft.latitude,
-        longitude: draft.longitude,
+        latitude,
+        longitude,
       },
     };
   },
