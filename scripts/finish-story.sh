@@ -8,7 +8,14 @@ branch=$(git symbolic-ref --quiet --short HEAD) || { echo "Detached HEAD: switch
 [[ "$branch" =~ ^story/([0-9]+)- ]] || { echo "Not a story/<n>-<title> branch: $branch" >&2; exit 1; }
 issue="${BASH_REMATCH[1]}"
 
-pending="$(git status --porcelain --untracked-files=no; git status --porcelain -- apps)"
+# In CI, claude-code-action restores these paths from main, so they differ on an older branch.
+restored=()
+if [ "${GITHUB_ACTIONS:-}" = true ]; then
+  restored=(':/!.claude' ':/!.mcp.json' ':/!.claude.json' ':/!.gitmodules' ':/!.ripgreprc'
+    ':/!CLAUDE.md' ':/!CLAUDE.local.md' ':/!AGENTS.md' ':/!.husky')
+fi
+
+pending="$(git status --porcelain --untracked-files=no -- :/ ${restored[@]+"${restored[@]}"}; git status --porcelain -- apps)"
 if [ -n "$pending" ]; then
   printf '%s\n' "$pending"
   echo "Uncommitted changes: finish the current TDD step first." >&2
