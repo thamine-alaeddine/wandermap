@@ -72,4 +72,29 @@ describe('SpotDraft', () => {
     });
     expect(result.value).toBeUndefined();
   });
+
+  it('AC8 — reports INVALID_LOCATION outside -90..90 / -180..180 and accepts the limits', () => {
+    // Given
+    const outside = [
+      { latitude: 90.000001, longitude: 0 },
+      { latitude: -90.000001, longitude: 0 },
+      { latitude: 0, longitude: 180.000001 },
+      { latitude: 0, longitude: -180.000001 },
+      { latitude: Number.NaN, longitude: 0 },
+      { latitude: 0, longitude: Number.POSITIVE_INFINITY },
+    ];
+    const limits = [
+      { latitude: 90, longitude: 180 },
+      { latitude: -90, longitude: -180 },
+    ];
+    for (const location of outside) {
+      // When
+      const result = SpotDraft.validate({ ...validDraft, ...location });
+      // Then
+      expect(result.errors).toEqual({ location: 'INVALID_LOCATION' });
+    }
+    for (const location of limits) {
+      expect(SpotDraft.validate({ ...validDraft, ...location }).errors).toEqual({});
+    }
+  });
 });
