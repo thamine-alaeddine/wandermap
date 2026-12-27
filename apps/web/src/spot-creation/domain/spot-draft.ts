@@ -30,20 +30,22 @@ const length = (text: string): number => [...text].length;
 /** Client-side mirror of the API rules, checked against contracts/spot-input-cases.json. */
 export const SpotDraft = {
   validate(draft: DraftFields): SpotDraftResult {
+    const errors: DraftErrors = {};
     const name = draft.name.trim().normalize('NFC');
     if (length(name) === 0 || length(name) > NAME_MAX) {
-      return { errors: { name: 'INVALID_SPOT_NAME' } };
+      errors.name = 'INVALID_SPOT_NAME';
     }
     const { rating } = draft;
     if (!Number.isInteger(rating) || rating < RATING_MIN || rating > RATING_MAX) {
-      return { errors: { rating: 'INVALID_RATING' } };
+      errors.rating = 'INVALID_RATING';
     }
     const recommendation = draft.recommendation.normalize('NFC');
     if (length(recommendation) > RECOMMENDATION_MAX) {
-      return { errors: { recommendation: 'INVALID_RECOMMENDATION' } };
+      errors.recommendation = 'INVALID_RECOMMENDATION';
     }
+    if (Object.keys(errors).length > 0) return { errors };
     return {
-      errors: {},
+      errors,
       value: {
         name,
         rating,
