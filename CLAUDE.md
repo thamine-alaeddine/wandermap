@@ -75,12 +75,15 @@ pnpm lint              # Biome (pnpm lint:fix to fix)
    green (`feat(…)`) and refactor (`refactor(…)`) step; when the story is
    done, `scripts/finish-story.sh` checks it, pushes and opens the PR →
    **reviewer** runs pr-triage first (see below), comments, and returns a
-   verdict (CI). "Changes needed" on an `AGENT_REVIEW` PR sends it back to the
-   developer (`agent-fix.yml`, at most 2 rounds); anything else labels the PR
-   `awaiting-human` and mentions the human, who can still request fixes by
+   verdict (CI). Blocking or important points send it back to the developer
+   without human approval, whatever the triage (`agent-fix.yml`, at most 2
+   rounds). A passed review on an `AGENT_REVIEW` PR is merged by the workflow
+   once CI is green; any other PR is labelled `awaiting-human` and mentions
+   the human, who can still request fixes by
    submitting a "Request changes" review (developer in CI, same loop, same
    single push).
-3. The human approves and merges. Agents never merge.
+3. The human merges every other PR. Agents never merge: only the `merge` job of
+   `agent-reviewer.yml` does, after re-running the triage heuristics.
 
 ## Code review: triage first
 
@@ -88,9 +91,11 @@ Before reviewing any pull request, branch or diff, run the `pr-triage` skill
 (`.claude/skills/pr-triage/SKILL.md`). It scores the change on blast radius, behavioral complexity
 and potential damage (0-5 each), and `pr_triage.py decide` returns the verdict.
 
-- `AGENT_REVIEW`: continue with the normal agent code review.
-- `HUMAN_REVIEW`: do not approve, merge or auto-fix. Post the triage report,
-  with its "where the human reviewer should look" list, and hand off to a human.
+- `AGENT_REVIEW`: continue with the normal agent code review; the workflow
+  merges the PR if it passes.
+- `HUMAN_REVIEW`: do not approve or merge. Post the triage report, with its
+  "where the human reviewer should look" list. Review fixes still run
+  automatically; a human reviews the result before merging.
 
 Never state a verdict that `decide` did not produce. Never lower a score
 without file:line evidence.

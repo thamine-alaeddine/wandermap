@@ -12,6 +12,7 @@ max_downward_override = 1
 always_human_paths = [
   '*/.claude/*', '*/.github/*', '*/scripts/*', '*/claude.md',
   '*/.dependency-cruiser.cjs', '*/stryker.config.*', '*/src/identity/*',
+  '*/package.json',
 ]
 combos = [
   { potential_damage = 3, blast_radius = 3 },

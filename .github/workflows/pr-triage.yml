@@ -28,8 +28,16 @@ jobs:
           PR: ${{ github.event.pull_request.number }}
           VERDICT: ${{ steps.triage.outputs.verdict }}
         run: |
-          gh pr comment "$PR" --edit-last --body-file triage.md 2>/dev/null \
-            || gh pr comment "$PR" --body-file triage.md
+          # Not --edit-last: it would overwrite the auto-fix round comments of agent-reviewer.yml.
+          marker='<!-- pr-triage -->'
+          printf '\n%s\n' "$marker" >> triage.md
+          comment=$(gh api --paginate "repos/$GITHUB_REPOSITORY/issues/$PR/comments" \
+            --jq ".[] | select(.user.login == \"github-actions[bot]\" and (.body | contains(\"$marker\"))) | .id" | head -n 1)
+          if [ -n "$comment" ]; then
+            gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$comment" -F body=@triage.md --silent
+          else
+            gh pr comment "$PR" --body-file triage.md
+          fi
           wanted=$(jq -r '.decision.scores
             | "blast:\(.blast_radius)", "complexity:\(.behavioral_complexity)", "damage:\(.potential_damage)"' triage.json)
           if [ "$VERDICT" = "HUMAN_REVIEW" ]; then

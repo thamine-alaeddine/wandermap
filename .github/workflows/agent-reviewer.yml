@@ -1,10 +1,11 @@
 name: "Agent · reviewer"
 
 # Runs on every push of a story/* PR (developer or auto-fix). The reviewer
-# returns a verdict; "changes needed" on an AGENT_REVIEW PR dispatches
-# agent-fix.yml (at most MAX_AUTO_FIX rounds), anything else labels the PR
-# awaiting-human and pings the maintainer.
-# Human gate 2: the maintainer approves and merges.
+# returns a verdict; blocking or important points dispatch agent-fix.yml (at
+# most MAX_AUTO_FIX rounds), whatever the triage. Then the PR is labelled
+# awaiting-human and the maintainer is pinged, unless the review passed and
+# triage says AGENT_REVIEW: the merge job then merges once CI is green.
+# Human gate 2 (HUMAN_REVIEW or points left): the maintainer merges.
 
 on:
   pull_request:
@@ -30,6 +31,8 @@ jobs:
       pull-requests: write
       actions: write
       id-token: write
+    outputs:
+      auto_merge: ${{ steps.route.outputs.auto_merge }}
     env:
       PR: ${{ github.event.pull_request.number }}
       MAX_AUTO_FIX: 2
@@ -50,9 +53,11 @@ jobs:
           ref: ${{ github.event.pull_request.head.sha }}
           fetch-depth: 0
 
-      # The reviewer's role and tools come from the base branch, not from the PR under review.
+      # The reviewer's role, tools and triage policy come from the base branch, not from the PR under review.
       - name: Use the agent definitions of the base branch
-        run: git checkout "origin/${{ github.base_ref }}" -- .claude
+        run: |
+          rm -rf .claude
+          git checkout "origin/${{ github.base_ref }}" -- .claude .pr-triage.toml
 
       # pr-triage needs Python 3.11+ (tomllib).
       - uses: actions/setup-python@v5
@@ -68,6 +73,8 @@ jobs:
           allowed_bots: "wandermap-developer"
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           github_token: ${{ steps.app.outputs.token }}
+          # The PR author is a bot: without this, the action refuses to run pr_triage.py.
+          restrict_untrusted_prs: "false"
           prompt: |
             Review PR ${{ github.repository }}#${{ github.event.pull_request.number }}
             following your role instructions, post your inline comments, then a
@@ -75,10 +82,11 @@ jobs:
           claude_args: |
             --agent reviewer
             --max-turns 50
-            --allowedTools "Read,Glob,Grep,Bash(gh pr view *),Bash(gh pr diff *),Bash(gh pr comment *),Bash(python3 .claude/skills/pr-triage/scripts/pr_triage.py *),Bash(git diff *),Bash(git grep *),mcp__github_inline_comment__create_inline_comment,StructuredOutput"
-            --json-schema '{"type":"object","properties":{"verdict":{"type":"string","enum":["ready_to_merge","changes_needed"]},"triage":{"type":"string","enum":["AGENT_REVIEW","HUMAN_REVIEW"]},"blocking":{"type":"integer","minimum":0},"reason":{"type":"string"}},"required":["verdict","triage","blocking","reason"]}'
+            --allowedTools "Read,Glob,Grep,Bash(gh issue view *),Bash(gh pr view *),Bash(gh pr diff *),Bash(gh pr comment *),Bash(python3 .claude/skills/pr-triage/scripts/pr_triage.py *),Bash(git diff *),Bash(git grep *),mcp__github_inline_comment__create_inline_comment,StructuredOutput"
+            --json-schema '{"type":"object","properties":{"verdict":{"type":"string","enum":["ready_to_merge","changes_needed"]},"triage":{"type":"string","enum":["AGENT_REVIEW","HUMAN_REVIEW"]},"blocking":{"type":"integer","minimum":0},"important":{"type":"integer","minimum":0},"reason":{"type":"string"}},"required":["verdict","triage","blocking","important","reason"]}'
 
       - name: Route the PR
+        id: route
         if: ${{ !cancelled() }}
         env:
           GH_TOKEN: ${{ github.token }}
@@ -86,15 +94,17 @@ jobs:
           VERDICT: ${{ fromJSON(steps.review.outputs.structured_output || '{}').verdict }}
           TRIAGE: ${{ fromJSON(steps.review.outputs.structured_output || '{}').triage }}
           BLOCKING: ${{ fromJSON(steps.review.outputs.structured_output || '{}').blocking }}
+          IMPORTANT: ${{ fromJSON(steps.review.outputs.structured_output || '{}').important }}
           REASON: ${{ fromJSON(steps.review.outputs.structured_output || '{}').reason }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           marker='<!-- agent-fix:auto -->'
           rounds=$(gh pr view "$PR" --repo "$GITHUB_REPOSITORY" --json comments \
             --jq "[.comments[] | select(.body | contains(\"$marker\"))] | length")
-          echo "verdict=$VERDICT triage=$TRIAGE blocking=$BLOCKING auto-fix rounds=$rounds"
+          findings=$((${BLOCKING:-0} + ${IMPORTANT:-0}))
+          echo "verdict=$VERDICT triage=$TRIAGE blocking=$BLOCKING important=$IMPORTANT auto-fix rounds=$rounds"
 
-          if [ "$VERDICT" = changes_needed ] && [ "$TRIAGE" = AGENT_REVIEW ] && [ "$rounds" -lt "$MAX_AUTO_FIX" ]; then
+          if { [ "$VERDICT" = changes_needed ] || [ "$findings" -gt 0 ]; } && [ "$rounds" -lt "$MAX_AUTO_FIX" ]; then
             gh pr edit "$PR" --repo "$GITHUB_REPOSITORY" --add-label agent:fixing
             gh pr comment "$PR" --repo "$GITHUB_REPOSITORY" --body "$marker
           🔁 Auto-fix round $((rounds + 1))/$MAX_AUTO_FIX: $REASON"
@@ -102,14 +112,104 @@ jobs:
             exit 0
           fi
 
+          if [ "$VERDICT" = ready_to_merge ] && [ "$findings" -eq 0 ] && [ "$TRIAGE" = AGENT_REVIEW ]; then
+            echo "auto_merge=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
           if [ -z "$VERDICT" ]; then
             message="⚠️ The reviewer returned no verdict ($RUN_URL): please check this PR."
-          elif [ "$TRIAGE" = HUMAN_REVIEW ]; then
-            message="pr-triage says HUMAN_REVIEW: please review, starting with the reviewer's summary. $REASON"
-          elif [ "$VERDICT" = changes_needed ]; then
-            message="Still $BLOCKING blocking point(s) after $rounds auto-fix round(s): submit a \"Request changes\" review to send it back to the developer, or fix it yourself. $REASON"
+          elif [ "$VERDICT" = changes_needed ] || [ "$findings" -gt 0 ]; then
+            message="Still $BLOCKING blocking and $IMPORTANT important point(s) after $rounds auto-fix round(s): submit a \"Request changes\" review to send it back to the developer, or fix it yourself. $REASON"
           else
             message="✅ Agent review passed: ready for your approval and merge. $REASON"
           fi
+          if [ "$TRIAGE" = HUMAN_REVIEW ]; then
+            message="$message pr-triage says HUMAN_REVIEW: review the code yourself, starting with the reviewer's summary."
+          fi
           gh pr edit "$PR" --repo "$GITHUB_REPOSITORY" --add-label awaiting-human
           gh pr comment "$PR" --repo "$GITHUB_REPOSITORY" --body "@$MAINTAINER $message"
+
+  # Merges only what triage lets agents review alone, once "Merge gate" is green.
+  merge:
+    needs: review
+    if: needs.review.outputs.auto_merge == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 80
+    permissions:
+      contents: read
+      checks: read
+      issues: write
+      pull-requests: write
+    env:
+      PR: ${{ github.event.pull_request.number }}
+      HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+      MAINTAINER: ${{ vars.MAINTAINER }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+    steps:
+      # The triage script and its policy come from the base branch.
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.base_ref }}
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Confirm the triage without the agent
+        run: |
+          python3 .claude/skills/pr-triage/scripts/pr_triage.py analyze \
+            --base "origin/${{ github.base_ref }}" --head "$HEAD_SHA" --output "$RUNNER_TEMP/triage.json"
+          verdict=$(jq -r .decision.verdict "$RUNNER_TEMP/triage.json")
+          if [ "$verdict" != AGENT_REVIEW ]; then
+            echo "::error::The triage heuristics say $verdict: a human must merge this PR."
+            exit 1
+          fi
+
+      - name: Wait for the merge gate
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for _ in $(seq 1 140); do
+            conclusion=$(gh api "repos/$GITHUB_REPOSITORY/commits/$HEAD_SHA/check-runs?check_name=Merge%20gate" \
+              --jq '[.check_runs[] | select(.app.slug == "github-actions")][0].conclusion // "pending"')
+            case "$conclusion" in
+              success) exit 0 ;;
+              pending) sleep 30 ;;
+              *) echo "::error::Merge gate: $conclusion"; exit 1 ;;
+            esac
+          done
+          echo "::error::Merge gate still pending after 70 minutes."
+          exit 1
+
+      - name: Check the maintainer did not object
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          objections=$(gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR/reviews" \
+            --jq ".[] | select(.user.login == \"$MAINTAINER\" and .commit_id == \"$HEAD_SHA\" and .state == \"CHANGES_REQUESTED\") | .id")
+          if [ -n "$objections" ]; then
+            echo "::error::The maintainer requested changes on this commit."
+            exit 1
+          fi
+
+      # Not GITHUB_TOKEN: its merges would not start CI on main.
+      - id: app
+        uses: actions/create-github-app-token@v3
+        with:
+          app-id: ${{ vars.DEVELOPER_APP_ID }}
+          private-key: ${{ secrets.DEVELOPER_APP_PRIVATE_KEY }}
+
+      - name: Merge
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+        run: gh pr merge "$PR" --repo "$GITHUB_REPOSITORY" --squash --match-head-commit "$HEAD_SHA"
+
+      - name: Hand the PR to the maintainer
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh pr edit "$PR" --repo "$GITHUB_REPOSITORY" --add-label awaiting-human
+          gh pr comment "$PR" --repo "$GITHUB_REPOSITORY" --body "@$MAINTAINER ⚠️ Agent review passed but the PR was not merged automatically (reason in $RUN_URL): please check it."
