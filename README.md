@@ -10,10 +10,11 @@ Location-based travel social network, built by a team of Claude agents
  ─────────────        ──────────────              ─────────────
  "story" issue    ──► TDD loop per case:     ──►  review + verdict
        │              red → green → refactor       │         │
-       ▼              one commit per step          │ changes needed,
- 🧑 GATE 1            push + PR once done          │ AGENT_REVIEW
+       ▼              one commit per step          │ blocking or
+ 🧑 GATE 1            push + PR once done          │ important points
  "ready" label        (finish-story.sh)     ◄──────┘ (auto-fix, ≤ 2 rounds)
                                                      │
+                       review passed + AGENT_REVIEW + CI green ──► auto-merge
                                             otherwise: "awaiting-human"
                                             + @mention ──► 🧑 GATE 2
                                                           approval + merge
@@ -22,7 +23,7 @@ Location-based travel social network, built by a team of Claude agents
 | Gate | Who | How | What enforces it |
 |---|---|---|---|
 | 1. Story ready | you | `ready` label | `agent-developer.yml` starts only on `ready` set by `MAINTAINER` on a `story` issue; `scripts/agent.sh developer` refuses an issue without it |
-| 2. Merge | you | PR approval | branch protection + `CODEOWNERS` + "Merge gate" check |
+| 2. Merge | you, or the workflow on an `AGENT_REVIEW` PR | squash merge | "Merge gate" check; the `merge` job of `agent-reviewer.yml` re-runs the triage heuristics and leaves `HUMAN_REVIEW` PRs to you |
 
 ### Automatic safeguards
 
@@ -100,8 +101,8 @@ App:
 
 *Settings → Rules → Rulesets → New branch ruleset* on `main`:
 
-- Require a pull request before merging, **1 approval**,
-  **Require review from Code Owners**, dismiss stale approvals.
+- Require a pull request before merging, **0 approvals** (a required approval
+  would block the automatic merge of `AGENT_REVIEW` PRs).
 - Require status checks to pass: **`Merge gate`** (the only one needed).
 - Block force pushes.
 
@@ -126,14 +127,20 @@ pnpm typecheck && pnpm lint && pnpm depcruise && pnpm test && pnpm test:mutation
    comments the run link on the issue, checks out `story/12-<title>` from
    `origin/main` and starts the developer. It runs the TDD loop with one
    commit per red, green and refactor step, then `./scripts/finish-story.sh`
-   pushes the branch and opens the PR. If it fails, the issue gets
-   `agent:blocked` and you are mentioned. To develop locally instead:
+   pushes the branch and opens the PR. A story whose
+   `Depends on` issues are still open waits with `agent:blocked` and starts by
+   itself once they are closed, so you can set `ready` on a whole epic. A
+   failed run is retried once; if it still fails, the issue gets
+   `agent:blocked` and you are mentioned: remove that label to retry. To develop locally instead:
    `./scripts/agent.sh developer 12`.
-4. **Review**: the reviewer comments and returns a verdict. "Changes needed"
-   on an `AGENT_REVIEW` PR dispatches the developer to fix it (`agent:fixing`,
-   at most 2 rounds), then the reviewer runs again. Otherwise the PR gets
-   `awaiting-human` and a comment mentions you: ready to merge,
-   `HUMAN_REVIEW`, still blocked after 2 rounds, or the fix pushed nothing.
+4. **Review**: the reviewer comments and returns a verdict. Blocking
+   or important points dispatch the developer to fix them (`agent:fixing`,
+   at most 2 rounds, `HUMAN_REVIEW` PRs included), then the reviewer runs
+   again. The developer posts a report on the PR after each round. Once the
+   review passes, an `AGENT_REVIEW` PR is merged when CI is green; convert it
+   to draft or request changes to stop that. Otherwise the PR gets
+   `awaiting-human` and a comment mentions you: `HUMAN_REVIEW`, points left
+   after 2 rounds, or the fix or the merge failed.
 5. **Fixes**: review the tests with the PR checklist, comment the lines to
    change, then submit the review with **Request changes**; its summary is
    your instructions (e.g. "apply the reviewer's points, except the naming
@@ -143,7 +150,7 @@ pnpm typecheck && pnpm lint && pnpm depcruise && pnpm test && pnpm test:mutation
    through `finish-story.sh`; the reviewer and CI run again on that push.
    Resolve the threads you consider done before the next review. You can also
    relaunch `./scripts/agent.sh developer 12` to fix locally.
-6. **Gate 2**: approve and merge.
+6. **Gate 2**: review and merge the PRs labelled `awaiting-human`.
 
 ## Run locally
 
@@ -161,7 +168,8 @@ it; `make check` runs lint, architecture, types and tests.
 .claude/agents/        the 3 roles (prompt + allowed tools + hooks)
 .claude/hooks/         developer guards (one TDD step per commit, no push)
 .github/workflows/     ci, agent-developer (ready label), agent-reviewer,
-                       agent-fix ("Request changes" reviews, auto-fix)
+                       agent-fix ("Request changes" reviews, auto-fix),
+                       agent-retry (restarts blocked stories)
 scripts/agent.sh       local launcher (planner, developer)
 scripts/finish-story.sh  definition of done, then push and PR
 scripts/ci/            TDD history replay

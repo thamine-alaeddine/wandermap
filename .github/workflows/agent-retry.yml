@@ -1,0 +1,50 @@
+name: "Agent · retry"
+
+# Restarts the developer on a story labelled agent:blocked, still "ready":
+#   - when the last issue of its "Depends on" line is closed as completed
+#   - when the maintainer removes agent:blocked
+
+on:
+  issues:
+    types: [closed, unlabeled]
+
+permissions:
+  contents: read
+
+jobs:
+  retry:
+    if: >-
+      github.event.action == 'closed' || (
+        github.event.label.name == 'agent:blocked' &&
+        github.event.sender.login == vars.MAINTAINER &&
+        github.event.issue.state == 'open' &&
+        contains(github.event.issue.labels.*.name, 'story') &&
+        contains(github.event.issue.labels.*.name, 'ready')
+      )
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: read
+      actions: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      ISSUE: ${{ github.event.issue.number }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Restart the unblocked story
+        if: github.event.action == 'unlabeled'
+        run: gh workflow run agent-developer.yml --ref main -f issue="$ISSUE"
+
+      - name: Restart the stories that waited for this issue
+        if: github.event.action == 'closed'
+        run: |
+          waiting=$(gh issue list --state open --label story --label ready --label agent:blocked --limit 100 --json number,body \
+            --jq ".[] | select(.body | test(\"(^|\\n)Depends on [^\\n]*#$ISSUE\\\\b\")) | .number")
+          for story in $waiting; do
+            still_open=$(scripts/lib/open-dependencies.sh "$story")
+            if [ -z "$still_open" ]; then
+              gh workflow run agent-developer.yml --ref main -f issue="$story"
+            fi
+          done
