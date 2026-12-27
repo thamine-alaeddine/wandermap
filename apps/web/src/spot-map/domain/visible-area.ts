@@ -38,15 +38,15 @@ export class VisibleArea {
 
   toBoundingBox(): BoundingBox {
     const { west, east } = this.area;
-    const south = clampLatitude(this.area.south);
-    const north = clampLatitude(this.area.north);
+    const south = round(clampLatitude(this.area.south));
+    const north = round(clampLatitude(this.area.north));
     if (east - west >= 360) {
       return { south, west: -180, north, east: 180 };
     }
     return {
-      south: round(south),
+      south,
       west: round(wrapWest(west)),
-      north: round(north),
+      north,
       east: round(wrapEast(east)),
     };
   }
