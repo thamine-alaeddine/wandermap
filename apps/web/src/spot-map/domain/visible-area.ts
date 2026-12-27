@@ -40,7 +40,7 @@ export class VisibleArea {
     const { west, east } = this.area;
     const south = round(clampLatitude(this.area.south));
     const north = round(clampLatitude(this.area.north));
-    if (east - west >= 360) {
+    if (round(east - west) >= 360) {
       return { south, west: -180, north, east: 180 };
     }
     return {
