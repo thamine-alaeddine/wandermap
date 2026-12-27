@@ -45,4 +45,32 @@ describe('spot input contract (API side)', () => {
       expect({ id: c.id, result }).toEqual({ id: c.id, result: c.expected });
     }
   });
+
+  it('AC2 — the contract file contains the required boundary cases', () => {
+    // Given
+    const required = [
+      'name-1-code-point',
+      'name-80-code-points',
+      'name-81-code-points',
+      'name-empty',
+      'name-spaces-only',
+      'name-surrounding-spaces',
+      'name-80-emoji',
+      'name-nfd',
+      'name-nfc',
+      'rating-1',
+      'rating-5',
+      'rating-0',
+      'rating-6',
+      'rating-2.5',
+      'rating-nan',
+      'recommendation-1000-code-points',
+      'recommendation-1001-code-points',
+      'recommendation-blank',
+    ];
+    // When
+    const ids = cases.map((c) => c.id);
+    // Then
+    expect(required.filter((id) => !ids.includes(id))).toEqual([]);
+  });
 });
