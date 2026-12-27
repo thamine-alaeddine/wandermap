@@ -1,0 +1,45 @@
+// @vitest-environment node
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { describe, expect, it } from 'vitest';
+import { type DraftFields, SpotDraft } from './spot-draft.js';
+
+type ContractCase = {
+  id: string;
+  field: 'name' | 'rating' | 'recommendation';
+  input: string | number | { number: 'NaN' };
+  expected: { valid: true; value: string | number | null } | { valid: false; code: string };
+};
+
+const cases: ContractCase[] = JSON.parse(
+  readFileSync(
+    fileURLToPath(new URL('../../../../../contracts/spot-input-cases.json', import.meta.url)),
+    'utf8',
+  ),
+);
+
+const validDraft: DraftFields = {
+  name: 'Louvre',
+  rating: 4,
+  recommendation: 'Go early',
+  latitude: 48.86,
+  longitude: 2.34,
+};
+
+describe('SpotDraft', () => {
+  it('AC4 — every case of the contract file gives the expected result', () => {
+    expect(cases.length).toBeGreaterThan(0);
+    for (const c of cases) {
+      // Given
+      const input = typeof c.input === 'object' ? Number.NaN : c.input;
+      const draft = { ...validDraft, [c.field]: input };
+      // When
+      const result = SpotDraft.validate(draft);
+      // Then
+      const actual = result.errors[c.field]
+        ? { valid: false, code: result.errors[c.field] }
+        : { valid: true, value: result.value?.[c.field] };
+      expect({ id: c.id, actual }).toEqual({ id: c.id, actual: c.expected });
+    }
+  });
+});
