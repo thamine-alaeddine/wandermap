@@ -1,0 +1,8 @@
+[
+  {
+    "id": "name-1-code-point",
+    "field": "name",
+    "input": "A",
+    "expected": { "valid": true, "value": "A" }
+  }
+]
