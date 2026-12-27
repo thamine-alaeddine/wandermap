@@ -97,4 +97,13 @@ describe('SpotDraft', () => {
       expect(SpotDraft.validate({ ...validDraft, ...location }).errors).toEqual({});
     }
   });
+
+  it('AC7 — still reports an empty name even if the traveler has not typed yet', () => {
+    // Given
+    const draft = { ...validDraft, name: '' };
+    // When
+    const result = SpotDraft.validate(draft);
+    // Then
+    expect(result.errors).toEqual({ name: 'INVALID_SPOT_NAME' });
+  });
 });
