@@ -73,4 +73,21 @@ describe('spot input contract (API side)', () => {
     // Then
     expect(required.filter((id) => !ids.includes(id))).toEqual([]);
   });
+
+  it('AC1 — every case has a field, an input and a valid or error expectation', () => {
+    // Given
+    const codes = {
+      name: 'INVALID_SPOT_NAME',
+      rating: 'INVALID_RATING',
+      recommendation: 'INVALID_RECOMMENDATION',
+    };
+    // When / Then
+    for (const c of cases) {
+      expect(Object.keys(codes)).toContain(c.field);
+      expect(c.input).toBeDefined();
+      if (c.expected.valid) expect(c.expected.value).toBeDefined();
+      else expect(c.expected.code).toBe(codes[c.field]);
+    }
+    expect(new Set(cases.map((c) => c.id)).size).toBe(cases.length);
+  });
 });
