@@ -42,4 +42,20 @@ describe('SpotDraft', () => {
       expect({ id: c.id, actual }).toEqual({ id: c.id, actual: c.expected });
     }
   });
+
+  it('AC5 — a valid draft has no error and exposes the normalized values to send', () => {
+    // Given
+    const draft = { ...validDraft, name: '  Cafe\u0301 Flore ', recommendation: ' ' };
+    // When
+    const result = SpotDraft.validate(draft);
+    // Then
+    expect(result.errors).toEqual({});
+    expect(result.value).toEqual({
+      name: 'Caf\u00e9 Flore',
+      rating: 4,
+      recommendation: null,
+      latitude: 48.86,
+      longitude: 2.34,
+    });
+  });
 });
