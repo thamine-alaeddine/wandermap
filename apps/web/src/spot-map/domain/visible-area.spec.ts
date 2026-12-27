@@ -95,6 +95,22 @@ describe('VisibleArea to bounding box', () => {
     expect(value).toBe('0.123457,1,1.5,3');
   });
 
+  it('AC11 — rounds latitudes on a whole-world span', () => {
+    // Given a zoom-0 area, as reported by MapLibre
+    const area = VisibleArea.create({
+      south: -85.05112877980659,
+      west: -200,
+      north: 85.05112877980659,
+      east: 200,
+    });
+
+    // When
+    const value = area.toQueryValue();
+
+    // Then
+    expect(value).toBe('-85.051129,-180,85.051129,180');
+  });
+
   it('AC8 — rejects south greater than north', () => {
     // Given
     const area = { south: 10, west: 0, north: 9.999, east: 5 };
