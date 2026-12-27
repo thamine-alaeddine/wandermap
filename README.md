@@ -127,8 +127,11 @@ pnpm typecheck && pnpm lint && pnpm depcruise && pnpm test && pnpm test:mutation
    comments the run link on the issue, checks out `story/12-<title>` from
    `origin/main` and starts the developer. It runs the TDD loop with one
    commit per red, green and refactor step, then `./scripts/finish-story.sh`
-   pushes the branch and opens the PR. If it fails, the issue gets
-   `agent:blocked` and you are mentioned. To develop locally instead:
+   pushes the branch and opens the PR. A story whose
+   `Depends on` issues are still open waits with `agent:blocked` and starts by
+   itself once they are closed, so you can set `ready` on a whole epic. A
+   failed run is retried once; if it still fails, the issue gets
+   `agent:blocked` and you are mentioned: remove that label to retry. To develop locally instead:
    `./scripts/agent.sh developer 12`.
 4. **Review**: the reviewer comments and returns a verdict. Blocking
    or important points dispatch the developer to fix them (`agent:fixing`,
@@ -165,7 +168,8 @@ it; `make check` runs lint, architecture, types and tests.
 .claude/agents/        the 3 roles (prompt + allowed tools + hooks)
 .claude/hooks/         developer guards (one TDD step per commit, no push)
 .github/workflows/     ci, agent-developer (ready label), agent-reviewer,
-                       agent-fix ("Request changes" reviews, auto-fix)
+                       agent-fix ("Request changes" reviews, auto-fix),
+                       agent-retry (restarts blocked stories)
 scripts/agent.sh       local launcher (planner, developer)
 scripts/finish-story.sh  definition of done, then push and PR
 scripts/ci/            TDD history replay

@@ -3,34 +3,82 @@ name: "Agent · developer"
 # Human gate 1: the maintainer labels a story issue "ready". The developer
 # implements it with the TDD loop on story/<issue>-<title>, then
 # scripts/finish-story.sh checks the definition of done, pushes and opens the
-# PR, which starts CI and the reviewer. On failure the maintainer is pinged.
+# PR, which starts CI and the reviewer. A story whose dependencies are open waits
+# with agent:blocked; agent-retry.yml restarts it. A failed run is retried once,
+# then the maintainer is pinged.
 
 on:
   issues:
     types: [labeled]
+  workflow_dispatch:
+    inputs:
+      issue:
+        description: Story issue number
+        required: true
+      attempt:
+        description: 1 allows one automatic retry, 2 does not
+        default: "1"
 
 concurrency:
-  group: agent-developer-${{ github.event.issue.number }}
+  group: agent-developer-${{ inputs.issue || github.event.issue.number }}
   cancel-in-progress: false
 
 permissions:
   contents: read
 
 jobs:
-  develop:
+  dependencies:
     if: >-
-      github.event.label.name == 'ready' &&
-      github.event.sender.login == vars.MAINTAINER &&
-      contains(github.event.issue.labels.*.name, 'story') &&
-      !contains(github.event.issue.labels.*.name, 'agent:blocked')
+      github.event_name == 'workflow_dispatch' || (
+        github.event.label.name == 'ready' &&
+        github.event.sender.login == vars.MAINTAINER &&
+        contains(github.event.issue.labels.*.name, 'story') &&
+        !contains(github.event.issue.labels.*.name, 'agent:blocked')
+      )
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    outputs:
+      start: ${{ steps.check.outputs.start }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+      ISSUE: ${{ inputs.issue || github.event.issue.number }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Check the story can start
+        id: check
+        run: |
+          approved=$(gh issue view "$ISSUE" --json state,labels \
+            --jq '.state == "OPEN" and ([.labels[].name] | contains(["story", "ready"]))')
+          if [ "$approved" != true ]; then
+            echo "::error::Issue #$ISSUE is not an open story labelled ready."
+            exit 1
+          fi
+
+          open=$(scripts/lib/open-dependencies.sh "$ISSUE")
+          if [ -n "$open" ]; then
+            gh issue edit "$ISSUE" --add-label agent:blocked
+            gh issue comment "$ISSUE" --body "⏳ Waiting for $(printf '#%s ' $open): the developer starts by itself once closed as completed."
+            exit 0
+          fi
+          gh issue edit "$ISSUE" --remove-label agent:blocked
+          echo "start=true" >> "$GITHUB_OUTPUT"
+
+  develop:
+    needs: dependencies
+    if: needs.dependencies.outputs.start == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 120
     permissions:
       contents: read
       issues: write
+      actions: write
       id-token: write
     env:
-      ISSUE: ${{ github.event.issue.number }}
+      ISSUE: ${{ inputs.issue || github.event.issue.number }}
       RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
     steps:
       - id: app
@@ -77,10 +125,11 @@ jobs:
         env:
           GH_TOKEN: ${{ steps.app.outputs.token }}
         with:
+          allowed_bots: "github-actions"
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           github_token: ${{ steps.app.outputs.token }}
           prompt: |
-            Implement issue #${{ github.event.issue.number }} with the TDD loop on
+            Implement issue #${{ env.ISSUE }} with the TDD loop on
             branch ${{ steps.branch.outputs.name }}, then run ./scripts/finish-story.sh.
             If its PR already exists, apply the review fixes first.
           claude_args: |
@@ -96,9 +145,43 @@ jobs:
           path: ${{ steps.developer.outputs.execution_file }}
           retention-days: 14
 
+      # App tokens last one hour: a longer run cannot push with the first one.
+      - id: fresh
+        uses: actions/create-github-app-token@v3
+        with:
+          app-id: ${{ vars.DEVELOPER_APP_ID }}
+          private-key: ${{ secrets.DEVELOPER_APP_PRIVATE_KEY }}
+
+      - name: Use the fresh token for git
+        env:
+          TOKEN: ${{ steps.fresh.outputs.token }}
+        run: |
+          auth=$(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)
+          echo "::add-mask::$auth"
+          # The empty value drops the expired header stored by actions/checkout.
+          {
+            echo "GIT_CONFIG_COUNT=2"
+            echo "GIT_CONFIG_KEY_0=http.https://github.com/.extraheader"
+            echo "GIT_CONFIG_VALUE_0="
+            echo "GIT_CONFIG_KEY_1=http.https://github.com/.extraheader"
+            echo "GIT_CONFIG_VALUE_1=AUTHORIZATION: basic $auth"
+          } >> "$GITHUB_ENV"
+
+      - name: Push a finished story the developer could not push
+        env:
+          GH_TOKEN: ${{ steps.fresh.outputs.token }}
+          BRANCH: ${{ steps.branch.outputs.name }}
+          TRANSCRIPT: ${{ steps.developer.outputs.execution_file }}
+        run: |
+          remote=$(git ls-remote origin "refs/heads/$BRANCH" | cut -f1)
+          if [ "$(git rev-parse HEAD)" = "${remote:-$(git rev-parse origin/main)}" ]; then exit 0; fi
+          # Never finish for a developer that stopped halfway.
+          tried=$(jq '[.. | objects | select(.type? == "tool_use") | .input.command? // "" | select(test("finish-story\\.sh"))] | length' "$TRANSCRIPT")
+          if [ "$tried" -gt 0 ]; then ./scripts/finish-story.sh; fi
+
       - name: Check the story was pushed with its PR
         env:
-          GH_TOKEN: ${{ steps.app.outputs.token }}
+          GH_TOKEN: ${{ steps.fresh.outputs.token }}
           BRANCH: ${{ steps.branch.outputs.name }}
         run: |
           git fetch --quiet origin "$BRANCH" || { echo "::error::The branch was never pushed: scripts/finish-story.sh did not succeed."; exit 1; }
@@ -108,11 +191,24 @@ jobs:
           fi
           gh pr view "$BRANCH" --repo "$GITHUB_REPOSITORY" --json url -q .url
 
-      - name: Ping the maintainer
-        if: failure()
+      # One retry, unless the developer stopped by choice (no commit) or the run was cancelled.
+      - name: Retry once or ping the maintainer
+        if: failure() || cancelled()
         env:
           GH_TOKEN: ${{ github.token }}
           MAINTAINER: ${{ vars.MAINTAINER }}
+          STATUS: ${{ job.status }}
+          DEVELOPER: ${{ steps.developer.outcome }}
+          ATTEMPT: ${{ inputs.attempt || '1' }}
         run: |
+          commits=$(git rev-list --count origin/main..HEAD 2>/dev/null || echo 0)
+          stopped=false
+          if [ "$DEVELOPER" = success ] && [ "$commits" -eq 0 ]; then stopped=true; fi
+
+          if [ "$STATUS" = failure ] && [ "$ATTEMPT" = 1 ] && [ "$stopped" = false ]; then
+            gh issue comment "$ISSUE" --repo "$GITHUB_REPOSITORY" --body "🔁 The developer run failed, retrying once: $RUN_URL"
+            gh workflow run agent-developer.yml --repo "$GITHUB_REPOSITORY" --ref main -f issue="$ISSUE" -f attempt=2
+            exit 0
+          fi
           gh issue edit "$ISSUE" --repo "$GITHUB_REPOSITORY" --add-label agent:blocked
-          gh issue comment "$ISSUE" --repo "$GITHUB_REPOSITORY" --body "@$MAINTAINER ⚠️ The developer could not finish this story: $RUN_URL. To retry, remove \`agent:blocked\`, then remove and set \`ready\` again."
+          gh issue comment "$ISSUE" --repo "$GITHUB_REPOSITORY" --body "@$MAINTAINER ⚠️ The developer could not finish this story: $RUN_URL. To retry, remove \`agent:blocked\`."

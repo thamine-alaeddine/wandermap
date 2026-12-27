@@ -70,7 +70,9 @@ pnpm lint              # Biome (pnpm lint:fix to fix)
 
 1. **planner** creates `story` issues → the human sets `ready`.
 2. **developer** starts in CI when the human sets `ready` (`agent-developer.yml`;
-   locally: `./scripts/agent.sh developer <issue>`). It runs the
+   locally: `./scripts/agent.sh developer <issue>`). A story with open
+   dependencies waits with `agent:blocked` and `agent-retry.yml` starts it once
+   they are closed. A failed run is retried once. It runs the
    TDD loop, one test case at a time and one commit per red (`test(…)`),
    green (`feat(…)`) and refactor (`refactor(…)`) step; when the story is
    done, `scripts/finish-story.sh` checks it, pushes and opens the PR →
