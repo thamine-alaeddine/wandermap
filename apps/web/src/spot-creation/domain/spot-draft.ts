@@ -14,6 +14,8 @@ export type SpotDraftValue = {
   name: string;
   rating: number;
   recommendation: string | null;
+  latitude: number;
+  longitude: number;
 };
 
 export type SpotDraftResult = { errors: DraftErrors; value?: SpotDraftValue };
@@ -46,6 +48,8 @@ export const SpotDraft = {
         name,
         rating,
         recommendation: recommendation.trim() === '' ? null : recommendation,
+        latitude: draft.latitude,
+        longitude: draft.longitude,
       },
     };
   },
