@@ -58,4 +58,18 @@ describe('SpotDraft', () => {
       longitude: 2.34,
     });
   });
+
+  it('AC6 — reports one error per invalid field, all at once', () => {
+    // Given
+    const draft = { ...validDraft, name: '', rating: 9, recommendation: 'y'.repeat(1001) };
+    // When
+    const result = SpotDraft.validate(draft);
+    // Then
+    expect(result.errors).toEqual({
+      name: 'INVALID_SPOT_NAME',
+      rating: 'INVALID_RATING',
+      recommendation: 'INVALID_RECOMMENDATION',
+    });
+    expect(result.value).toBeUndefined();
+  });
 });
